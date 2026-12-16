@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Read Aloud",
+  "version": "0.2.0",
+  "description": "Reads web pages aloud with Kokoro-82M, running locally in your browser.",
+  "minimum_chrome_version": "120",
+
+  "action": {
+    "default_title": "Read this page aloud (click again to pause/resume)"
+  },
+
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+
+  "permissions": ["activeTab", "scripting", "offscreen", "storage"],
+
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}

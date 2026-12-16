@@ -4,16 +4,18 @@ A Chrome (Manifest V3) extension that reads web pages aloud with Kokoro-82M runn
 - How we work together is in docs/WORKFLOW.md.
 
 # Current phase
-Phase 1: Kokoro speed spike in a plain web page (spike/), not part of the extension.
+Phase 2: minimum viable reader. The spec is SPEC.md.
 (Update this line at the start of each phase.)
 
 # Commands
-- Phase 1 spike: `npm run spike` (bundles spike/src/main.js into spike/dist/ with esbuild, then serves spike/ at http://localhost:3000). Build only: `npm run spike:build`.
-- (Add `npm run check` here once Phase 2 creates it.)
+- Build: `npm run build` (writes dist/; load dist/ as the unpacked extension).
+- Everything works: `npm run check` (build, `tsc --noEmit`, Vitest unit tests, Playwright end-to-end test on the fake-TTS build in dist-test/).
+- One unit test file: `npx vitest run test/unit/sentences.test.ts`
+- Phase 1 spike (reference only): `npm run spike`, then open http://localhost:3000.
 
 # Rules
-- Pieces talk only via chrome.runtime / chrome.tabs messages. Keep no state in the service worker: Chrome kills it when idle.
-- TTS code lives only in the offscreen document.
+- Pieces talk only via chrome.runtime / chrome.tabs messages; every message type is defined in src/shared/messages.ts. Keep no state in the service worker: Chrome kills it when idle.
+- TTS code lives only in src/offscreen/ (the model itself only in tts-worker.ts).
 - Never edit eval/gold/ (hand-labelled ground truth), once it exists.
 - I'm new to extensions and front-end code. When you add a file or a message type, say in one line what runs it and what it talks to.
 - When you choose between design options, append the choice, the alternative and why to docs/DECISIONS.md.

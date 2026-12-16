@@ -25,7 +25,7 @@ There is no separate Stop control in Phase 2. To start over, reload the page.
 
 ### Pausing
 - **A pause of up to 30 seconds** resumes mid-sentence, exactly where it stopped.
-- **A longer pause** resumes from the **start of the interrupted sentence.** This is because Chrome closes the hidden audio page after 30 seconds of silence. Resuming then reopens it and reloads the model from cache, so expect a short wait.
+- **A longer pause** resumes from the **start of the interrupted sentence.** After 30 seconds with nothing playing, the hidden audio page closes itself to free the model's memory (see DECISIONS.md: originally Chrome's own 30-second rule). Resuming then reopens it and reloads the model from cache, so expect a short wait.
 
 ### What gets read
 1. The content script runs **Mozilla Readability** on a copy of the page and reads the **title, then the article body**.
@@ -68,9 +68,10 @@ If WebGPU isn't available where the model runs, show `!` and log `"WebGPU is req
 | Type | From → to | Carries |
 | --- | --- | --- |
 | `extract` | service worker → content script | nothing; reply is `{title, text, source: "readability" \| "visible-text"}` |
-| `tts-start` | service worker → offscreen | `{title, text, index}` |
+| `tts-start` | service worker → offscreen | `{readingId, title, text, index}` |
 | `tts-pause`, `tts-resume`, `tts-stop` | service worker → offscreen | nothing |
-| `tts-status` | offscreen → service worker | `{status: "downloading" \| "loading" \| "playing" \| "paused" \| "ended" \| "error", index, progress?, message?}` |
+| `tts-status` | offscreen → service worker | `{readingId, status: "downloading" \| "loading" \| "playing" \| "paused" \| "ended" \| "error", index, progress?, message?}` |
+| `offscreen-idle` | offscreen → service worker | nothing; the service worker closes the offscreen document (added after review) |
 
 The offscreen page and its worker use the same load, generate and error messages as the Phase 1 spike's worker.
 
