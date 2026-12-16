@@ -113,3 +113,7 @@
 - **Why:** Your timing showed the wait was generating one long first sentence (RTF 0.43). After that, generation runs ahead of playback, so only the first sentence matters. A cut at a comma falls where a speaker pauses anyway, and only once per start.
 - **Known edge:** a voice or speed change during the short first part also changes the rest of that sentence (not only the next sentence).
 - Expected 1–1.5 s to first audio when preloaded; **not yet measured** in real Chrome.
+
+## 2026-12-16 · Phase 3a result · Short first part, measured
+- Real Chrome, model loaded from cache in 1.38 s (1.60 s total with the WebGPU check): **first audio 2.41 s after Play**, down from 6.6 s. The first part was 4.0 s of speech, ready in 2.40 s (the first generation after a load is slower than steady state).
+- **Audible gap at the cut (about 1.7 s, by the log):** the rest of the sentence (11.7 s of speech) was ready 8.13 s after asking, but the first part finished at about 6.4 s. So it's mostly waiting, not just the pause at the comma. You judged it passable and better than the long wait; parked for later (PLAN.md, Later).
