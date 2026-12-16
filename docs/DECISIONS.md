@@ -131,3 +131,26 @@
 - **CSS Custom Highlight API for the highlight** (alternative: wrap the sentence in a `<span>`). It paints without touching the page's elements, so it can't break a site's layout or scripts, and removing it leaves nothing behind.
 - **A right-click recorder on all pages, only with all-sites access** (alternative: none, so "Read from here" would work only on tabs already read). Chrome's menu click doesn't say where you clicked; a script has to have been on the page at the moment of the right-click.
 - **The "not in the article" note shows on the page** (alternative: badge or panel only). It's where you're looking, and the panel may be closed.
+
+## 2026-12-16 · Phase 3b · Build choices
+- **Sentences are found by their letters and digits only** (lowercased), ignoring spaces, punctuation and quote styles (alternative: match the text itself). The extracted text and the page differ in exactly those, never in the letters. Each sentence is searched from where the previous one was found, so a repeated sentence ("Yes.") matches the right copy; one that isn't found gets no highlight and doesn't block the rest.
+- **The content script splits the text itself**, with the same `readingSentences` as the player, so sentence numbers agree without sending the sentence list around (alternative: the service worker sends the list to the page).
+- **"You scrolled" means the wheel, touch, a scroll key or a press on the scrollbar** (alternative: any scroll event outside a short window after the page's own scrolling). Found while writing the tests: with sentences every fraction of a second, the page's own smooth scrolling overlaps yours, so timing can't tell them apart; your actions can.
+- **Following comes back only after the sentence has left the screen and returned** (alternative: as soon as it's visible). Otherwise a small scroll that keeps the sentence on screen would switch following straight back on.
+- **The test build scrolls instantly** instead of smoothly, so tests can check positions straight away.
+- **The menu item shows on pages, selections and links** (contexts `page`, `selection`, `link`): right-clicking a linked word should still work.
+- **The recorder is added to tabs already open** when access is granted or Chrome starts, not only to pages loaded afterwards.
+
+## 2026-12-16 · Phase 3b · Review fixes
+- **Matching can't jump far ahead:** the next sentence must be within 3000 letters/digits of the previous one (more after misses); otherwise it's "not found" and the search stays put. A short sentence like "Yes." could otherwise match inside "eyes" pages later and lose every highlight in between.
+- **Page changes are checked per sentence:** each highlight is checked against the sentence's own letters; if it no longer matches (text replaced, nodes removed), the page is searched again (at most every 2 s). The earlier check looked at every letter's node on every scroll.
+- **"You scrolled" now also needs a box holding the sentence to move**, within 0.6 s of your action (or while the mouse is held, e.g. on any scrollbar). Sideways scrolls, Ctrl+wheel zoom and scrolling an unrelated box no longer stop following.
+- **Following scrolls each scrolling box holding the sentence**, then the window (articles inside a scrolling box).
+- **"Read from here" ignores right-clicks older than a minute and right-clicks inside embedded frames**; a click on no text counts as "not in the article".
+- **On the page being read, a still-loading reading counts:** "Read from here" jumps within it rather than restarting, and doesn't re-read the page.
+- **The highlight is removed when you leave the page** (pagehide), so Back doesn't bring back a stale one.
+- **The menu item is created whenever the service worker starts**, not only at install.
+- Not covered by automatic tests (need real Chrome or are hard to fake): the no-access note, the recorder added to tabs already open, smooth scrolling, embedded frames.
+
+## 2026-12-16 · Phase 3b result
+- Checked by hand in real Chrome on real articles: the highlight follows the voice, following stops and resumes as specified, "Read from here" starts at the right-clicked sentence (new page and page being read), and a sidebar right-click shows the note.

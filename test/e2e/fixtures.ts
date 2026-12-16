@@ -98,3 +98,30 @@ export async function openPanel(context: BrowserContext, sw: Worker, tabId: numb
   await panel.goto(`chrome-extension://${extId}/sidepanel.html?tab=${tabId}`);
   return panel;
 }
+
+/** Chooses "Read from here" in the right-click menu of the tab showing `url`
+ *  (right-click the spot first, e.g. page.click(sel, {button: "right"})). */
+export async function menuClick(sw: Worker, url: string): Promise<void> {
+  await sw.evaluate(async (u) => {
+    const [tab] = await chrome.tabs.query({ url: u });
+    // @ts-expect-error test hook, only present in the test build
+    await globalThis.readAloud.onMenuClick(tab);
+  }, url);
+}
+
+/** Waits until the right-click recorder is registered, so pages opened after this have it. */
+export async function recorderReady(sw: Worker): Promise<void> {
+  for (let i = 0; i < 50; i++) {
+    if (await sw.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).length > 0)) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("the right-click recorder was never registered");
+}
+
+/** The text the page has highlighted (CSS Custom Highlight API), or null. */
+export const highlighted = (page: Page) =>
+  page.evaluate(() => {
+    const h = CSS.highlights.get("read-aloud");
+    if (!h) return null;
+    return [...h].map((r) => (r as Range).toString()).join("").replace(/\s+/g, " ").trim();
+  });

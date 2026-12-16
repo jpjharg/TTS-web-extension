@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Read Aloud",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Reads web pages aloud with Kokoro-82M, running locally in your browser.",
   "minimum_chrome_version": "120",
 
@@ -25,7 +25,7 @@
     }
   },
 
-  "permissions": ["activeTab", "scripting", "offscreen", "storage", "sidePanel"],
+  "permissions": ["activeTab", "scripting", "offscreen", "storage", "sidePanel", "contextMenus"],
   "optional_host_permissions": ["<all_urls>"],
 
   "content_security_policy": {

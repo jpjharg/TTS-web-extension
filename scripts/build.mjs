@@ -36,9 +36,15 @@ await Promise.all([
     },
     outdir: out,
   }),
-  // Content script: injected with chrome.scripting.executeScript, which runs
-  // classic scripts, so it's bundled as a self-contained IIFE.
-  build({ ...common, format: "iife", entryPoints: { content: "src/content/index.ts" }, outdir: out }),
+  // Content scripts: injected with chrome.scripting.executeScript (content.js)
+  // or registered on pages (recorder.js); both run as classic scripts, so
+  // they're bundled as self-contained IIFEs.
+  build({
+    ...common,
+    format: "iife",
+    entryPoints: { content: "src/content/index.ts", recorder: "src/content/recorder-entry.ts" },
+    outdir: out,
+  }),
 ]);
 
 const manifest = JSON.parse(await readFile("src/manifest.json", "utf8"));
