@@ -154,6 +154,10 @@ Goal: click the button on an article and it reads it to you.
 - **Messages are copied, not shared,** and large ones are slow. Send text and indices between pieces; keep audio inside the offscreen document.
 - **Single-page apps** (Gmail, Twitter-like sites) change content without reloading, so extraction must run when you press play, not on page load.
 
+## Later (parked, come back to)
+
+- [ ] **Gap after the short first part** (Phase 3a, DECISIONS.md). The rest of a cut sentence can take longer to generate than the first part takes to play, leaving about 1–2 s of silence. Ideas: cut the rest again so each piece is ready before the previous one ends (pieces growing in length); make the first part longer when the rest is long; trim the silence Kokoro adds at the ends of each piece at the join; or (bigger) stream audio out of the model as it generates.
+
 ## Open questions
 
 - [ ] Which browser do you use day to day: Chrome, Edge, Brave, Firefox or Safari?

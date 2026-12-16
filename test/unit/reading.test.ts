@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TtsStatus } from "../../src/shared/messages";
 import { badgeText, decideClick, type Reading } from "../../src/shared/reading";
 
-const reading = (tabId: number, status: TtsStatus): Reading => ({ readingId: 1, tabId, url: "https://x", title: "", text: "", index: 3, status });
+const reading = (tabId: number, status: TtsStatus): Reading => ({ readingId: 1, tabId, url: "https://x", title: "", text: "", index: 3, total: 10, status });
 
 // SPEC.md, "The toolbar button"
 describe("decideClick", () => {

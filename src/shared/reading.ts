@@ -1,7 +1,7 @@
-// The one saved reading, and what a toolbar click should do about it.
+// The one saved reading, and what each control should do about it.
 // The service worker stores a Reading in chrome.storage.session (it keeps
-// nothing in variables, because Chrome stops it when idle) and calls
-// decideClick on every click. Pure, so the unit tests cover the whole table.
+// nothing in variables, because Chrome stops it when idle) and calls these
+// on every shortcut press or panel click. Pure, so unit tests cover the rules.
 
 import type { TtsStatus } from "./messages";
 
@@ -14,7 +14,13 @@ export interface Reading {
   text: string;
   /** Sentence to resume from. */
   index: number;
+  /** Number of sentences; 0 until the player has split the text. */
+  total: number;
   status: TtsStatus;
+  progress?: number;
+  message?: string;
+  /** Newest player run seen; older statuses are ignored (see TtsStatusMessage.run). */
+  playerRun?: number;
 }
 
 export type ClickAction =
@@ -22,7 +28,7 @@ export type ClickAction =
   | { kind: "pause" }
   | { kind: "resume" };
 
-/** SPEC.md, "The toolbar button". */
+/** The keyboard shortcut (Phase 2's toolbar click table, docs/specs/phase-2.md). */
 export function decideClick(reading: Reading | undefined, clickedTabId: number): ClickAction {
   if (!reading || reading.status === "ended" || reading.status === "error") {
     return { kind: "start", stopOld: false };
@@ -32,7 +38,23 @@ export function decideClick(reading: Reading | undefined, clickedTabId: number):
   return { kind: "pause" }; // playing, or still downloading/loading
 }
 
-/** Badge text on the toolbar icon for a status (SPEC.md, "Badge on the toolbar icon"). */
+export type PanelPlayAction = "start" | "pause" | "resume";
+
+/** The panel's play/pause button (SPEC.md, "The side panel"): controls the
+ *  current reading whichever tab it's on; with none, starts the panel's tab. */
+export function decidePanelPlay(reading: Reading | undefined): PanelPlayAction {
+  if (!reading || reading.status === "ended" || reading.status === "error") return "start";
+  return reading.status === "paused" ? "resume" : "pause";
+}
+
+/** Sentence to jump to for prev/next. Previous at the first sentence restarts
+ *  it; next past the last returns `total`, which ends the reading. */
+export function seekTarget(index: number, total: number, direction: "prev" | "next"): number {
+  if (direction === "prev") return Math.max(0, index - 1);
+  return Math.min(total, index + 1);
+}
+
+/** Badge text on the toolbar icon for a status (docs/specs/phase-2.md, "Badge on the toolbar icon"). */
 export function badgeText(status: TtsStatus | undefined, progress?: number): string {
   switch (status) {
     case "downloading":

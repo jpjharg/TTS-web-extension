@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanText, MAX_SENTENCE_CHARS, readingSentences, splitLong, splitSentences } from "../../src/shared/sentences";
+import { cleanText, MAX_SENTENCE_CHARS, readingSentences, splitLeadIn, splitLong, splitSentences } from "../../src/shared/sentences";
 
 describe("cleanText", () => {
   it("collapses spaces and tabs but keeps line breaks", () => {
@@ -52,5 +52,57 @@ describe("readingSentences", () => {
   });
   it("copes with an empty title", () => {
     expect(readingSentences("", "Body text.")).toEqual(["Body text."]);
+  });
+});
+
+describe("splitLeadIn (short first piece)", () => {
+  const long =
+    "The lamp was lit every evening at sunset, whatever the weather, and in the darkest weeks that meant climbing the steps before four in the afternoon.";
+
+  it("keeps sentences of up to 100 characters whole", () => {
+    expect(splitLeadIn("A short sentence, with a comma.")).toEqual(["A short sentence, with a comma."]);
+    expect(splitLeadIn("x".repeat(100))).toEqual(["x".repeat(100)]);
+  });
+
+  it("cuts at the earliest comma between 30 and 80 characters", () => {
+    expect(splitLeadIn(long)).toEqual([
+      "The lamp was lit every evening at sunset,",
+      "whatever the weather, and in the darkest weeks that meant climbing the steps before four in the afternoon.",
+    ]);
+  });
+
+  it("ignores a comma before 30 characters and uses the next one", () => {
+    const s = "In winter, the keeper climbed the one hundred steps twice a day; the boat came once a fortnight when the sea allowed it to.";
+    expect(splitLeadIn(s)[0]).toBe("In winter, the keeper climbed the one hundred steps twice a day;");
+  });
+
+  it("also cuts at a spaced dash or a colon", () => {
+    const s = "There was only one rule on the island — nothing was wasted, and everything was written down in the log every day.";
+    expect(splitLeadIn(s)[0]).toBe("There was only one rule on the island —");
+  });
+
+  it("doesn't cut a medium sentence with no break in range", () => {
+    const s = "The keeper wound the clockwork by hand and polished the lens and logged the wind and the sea state every four hours.";
+    expect(s.length).toBeLessThan(160);
+    expect(splitLeadIn(s)).toEqual([s]);
+  });
+
+  it("cuts a very long sentence with no break at a space", () => {
+    const s = Array.from({ length: 40 }, (_, i) => `word${i}`).join(" ") + ".";
+    const [head, tail] = splitLeadIn(s);
+    expect(head.length).toBeGreaterThanOrEqual(40);
+    expect(head.length).toBeLessThanOrEqual(60);
+    expect(`${head} ${tail}`).toBe(s);
+  });
+
+  it("doesn't leave a tiny tail", () => {
+    const s = "x".repeat(60) + ", and then a little more text here, just enough for it." ;
+    for (const piece of splitLeadIn(s)) expect(piece.length).toBeGreaterThanOrEqual(20);
+  });
+
+  it("always joins back to the sentence", () => {
+    for (const s of [long, "y".repeat(200), "a, b. " + "z ".repeat(90)]) {
+      expect(splitLeadIn(s).join(" ").replace(/\s+/g, " ")).toBe(s.trim().replace(/\s+/g, " "));
+    }
   });
 });

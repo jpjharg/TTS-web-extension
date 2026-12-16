@@ -1,107 +1,90 @@
-# Phase 2 spec: minimum viable reader
+# Phase 3a spec: side panel, settings, shortcut, faster start
 
-Dec 16, 2026 · from the Phase 2 interview. Builds Phase 2 of `docs/PLAN.md`, using the Phase 1 result in `docs/DECISIONS.md` (WebGPU + fp32, RTF 0.42).
+Dec 16, 2026 · from the Phase 3a interview. First half of Phase 3 in `docs/PLAN.md`; 3b (highlighting and the right-click menu) gets its own spec. Builds on Phase 2 (`docs/specs/phase-2.md`), whose behaviour still holds unless this spec changes it.
 
 ## Goal
-Click the toolbar button on an article and it reads the article aloud, sentence by sentence, starting within a few seconds. Click again to pause, again to resume.
+A side panel with the reading controls, voice and speed that are remembered, a keyboard shortcut for play/pause, and a start that no longer takes about 10 seconds every time.
 
 ## Behaviour
 
-### The toolbar button
-| Situation when you click | What happens |
+### Toolbar button and shortcut
+- **The toolbar button opens the side panel** (changed from Phase 2's start/pause). The badge keeps working as in Phase 2.
+- **Shortcut `Alt+Shift+R`** does what the toolbar click did in Phase 2: start on this tab, pause, resume, or switch to this tab (Phase 2's click table). It works with the panel closed. You can change it at `chrome://extensions/shortcuts`.
+
+### The side panel
+One panel per window, beside the page. It shows:
+
+| Part | What it does |
 | --- | --- |
-| Nothing is being read, or the last reading ended | Read this tab from the top |
-| This tab is reading | Pause |
-| This tab is paused | Resume |
-| A **different** tab is reading or paused | Stop that reading and forget it, then read this tab from the top |
+| **Title and progress** | The article being read and "sentence 12 of 80", plus the status: downloading %, loading, reading, paused, error (with the message). "Nothing playing" when idle. |
+| **Play / pause** | Pauses or resumes **the current reading, whichever tab it's on.** With no reading, starts reading the tab beside the panel. |
+| **Read this tab** | Shown only when a reading exists on a *different* tab: stops it and reads this tab from the top. |
+| **Previous / next** | Jump one sentence back or forward. Works while playing (plays the new sentence straight away) and while paused (moves there and stays paused). Previous at the first sentence restarts it; next at the last one ends the reading. |
+| **Speed** | Slider, 0.5× to 2.0× in steps of 0.1, default 1.0×. |
+| **Voice** | The 15 voices graded C or better on the model card, grouped American / British, best first. Default `af_heart`. |
 
-There is only ever one reading at a time.
+**Voice and speed changes** apply from the **next sentence**: the current one finishes, the sentences already prepared ahead are thrown away and made again with the new setting. Expect a short pause while it catches up.
 
-### When a reading ends (the next click starts from the top)
-- It reached the end of the text.
-- The tab being read is **closed**, **reloads** or **navigates** to another URL. Audio stops and the saved position is forgotten.
+**Settings** (voice, speed) are saved in `chrome.storage.sync`, so they survive restarts and follow your Chrome profile.
 
-There is no separate Stop control in Phase 2. To start over, reload the page.
+### Page access
+Panel clicks don't give the extension access to a tab (only the toolbar button, the shortcut and, in 3b, the right-click menu do). So the **first time the panel needs to read a tab it hasn't been given**, the panel asks Chrome for access to **all sites**: one Chrome prompt, revocable at `chrome://extensions`. This is an *optional* permission, requested only then.
+- **If you grant it:** the panel can read any normal tab from then on.
+- **If you decline:** the panel says "Press Alt+Shift+R (or allow access) to read this tab", and the shortcut still works.
 
-### Pausing
-- **A pause of up to 30 seconds** resumes mid-sentence, exactly where it stopped.
-- **A longer pause** resumes from the **start of the interrupted sentence.** After 30 seconds with nothing playing, the hidden audio page closes itself to free the model's memory (see DECISIONS.md: originally Chrome's own 30-second rule). Resuming then reopens it and reloads the model from cache, so expect a short wait.
+### Faster start
+1. **Measure first.** Log, in the offscreen console, how long each step takes: creating the player, loading the model (`from_pretrained`), and making the first sentence. Report the numbers before changing anything else.
+2. **Preload.** Opening the side panel starts loading the model in the background, so it's ready, or nearly, by the time you press play.
+3. **Keep it loaded for 5 minutes.** The player (and the model in it) closes after **5 minutes** with nothing playing (paused, ended, or only preloaded), instead of 30 seconds. So a pause of under 5 minutes resumes instantly, mid-sentence.
+4. If the measurements show something cheap to fix in the load itself, propose it. Don't make that change without asking.
 
-### What gets read
-1. The content script runs **Mozilla Readability** on a copy of the page and reads the **title, then the article body**.
-2. If Readability finds no article, it falls back to the page's **visible text**: `document.body.innerText`, which will include menus and footers.
-3. Pages Chrome won't inject into (`chrome://` pages, the Web Store and so on) show the error badge.
+## Architecture changes
 
-### Badge on the toolbar icon
-| Badge | Meaning |
-| --- | --- |
-| `45%` | Downloading the model (first run, or after the cache is cleared) |
-| `…` | Loading the model from cache or preparing the first sentence |
-| (none) | Reading |
-| `II` | Paused |
-| `!` | Error: no WebGPU, can't read this page, or the model failed. Details go to the service worker console. |
+| Piece | File | Change |
+| --- | --- | --- |
+| Manifest | `src/manifest.json` | Add `side_panel` (`sidepanel.html`), `sidePanel` permission, `commands` (`toggle-reading`, `Alt+Shift+R`), `optional_host_permissions: ["<all_urls>"]` |
+| Side panel (new) | `src/sidepanel/sidepanel.html` + `index.ts` + CSS | Chrome shows it when the toolbar button is clicked. Talks only to the service worker: sends commands, receives state |
+| Service worker | `src/background/index.ts` | Opens the panel on toolbar click (`sidePanel.setPanelBehavior`); handles the shortcut and panel commands; broadcasts state to the panel; starts preloading when asked |
+| Offscreen document | `src/offscreen/index.ts` | Prev/next, voice/speed per sentence, preload, 5-minute idle, timing logs |
+| TTS worker | `src/offscreen/tts-worker.ts` | `generate` takes `speed` |
+| Shared | `src/shared/voices.ts` (new), `settings.ts` (new), `messages.ts`, `reading.ts` | Voice list; settings defaults and validation; new message types; reading gets `total` (sentence count) |
 
-### No WebGPU
-If WebGPU isn't available where the model runs, show `!` and log `"WebGPU is required"` with the reason. **There is no wasm fallback.**
-
-### Defaults chosen without asking (change any)
-- **Voice:** `af_heart`, at normal speed. Phase 3 adds settings.
-- **Look-ahead:** up to 2 sentences are generated ahead of the one playing.
-- **Text clean-up:** only whitespace clean-up and skipping empty sentences. Sentences over about 300 characters are split at a comma or space, because Kokoro has a maximum input length. Real normalisation (URLs, numbers, footnotes) is Phase 4.
-- **Language:** TypeScript, compiled by esbuild, with `tsc --noEmit` as a type check. WORKFLOW.md already assumes `.ts`, and type-checked message shapes catch wiring mistakes.
-
-## Architecture
-
-| Piece | File | What runs it | Talks to |
-| --- | --- | --- | --- |
-| Manifest | `src/manifest.json` (copied to `dist/`) | Chrome, at install | Declares everything below; permissions `activeTab`, `scripting`, `offscreen`, `storage`; CSP with `'wasm-unsafe-eval'` |
-| Service worker | `src/background/index.ts` | Chrome, on toolbar clicks and tab events | Content script (inject + message), offscreen document (messages), `chrome.storage.session`, badge |
-| Content script | `src/content/index.ts` | Injected by the service worker into the clicked tab only (`chrome.scripting.executeScript`) | Service worker only: returns `{title, text, source}` |
-| Offscreen document | `src/offscreen/offscreen.html` + `index.ts` | Created by the service worker (reason `AUDIO_PLAYBACK`) | Service worker (messages); its own TTS worker; plays audio with Web Audio |
-| TTS worker | `src/offscreen/tts-worker.ts` | Started by the offscreen document | Offscreen document only (worker messages); runs `kokoro-js` on WebGPU |
-| Shared logic | `src/shared/` | Imported by the pieces above | Nothing; plain functions and message type definitions |
-
-**Where the state lives.** The service worker keeps nothing in variables. One record in `chrome.storage.session` holds `{tabId, url, title, text, index, status}`. The offscreen document holds the live audio. On resume after the 30-second close, the service worker sends the stored text and index again. The offscreen document re-splits the text, which gives the same sentences because splitting is a pure function, and starts at that index.
-
-**Messages** are defined once in `src/shared/messages.ts`:
+**New messages** (all defined in `src/shared/messages.ts`):
 
 | Type | From → to | Carries |
 | --- | --- | --- |
-| `extract` | service worker → content script | nothing; reply is `{title, text, source: "readability" \| "visible-text"}` |
-| `tts-start` | service worker → offscreen | `{readingId, title, text, index}` |
-| `tts-pause`, `tts-resume`, `tts-stop` | service worker → offscreen | nothing |
-| `tts-status` | offscreen → service worker | `{readingId, status: "downloading" \| "loading" \| "playing" \| "paused" \| "ended" \| "error", index, progress?, message?}` |
-| `offscreen-idle` | offscreen → service worker | nothing; the service worker closes the offscreen document (added after review) |
+| `panel-command` | side panel → service worker | `{command: "play-pause" \| "read-this-tab" \| "prev" \| "next", tabId}` |
+| `panel-get-state` | side panel → service worker | nothing; reply is the current `PanelState` |
+| `state-changed` | service worker → side panel | `PanelState`: the reading (title, index, total, status, progress, message, tabId) or none |
+| `preload` | side panel → service worker → offscreen | nothing; opens the player and loads the model if not already |
+| `tts-seek` | service worker → offscreen | `{index}`: jump to that sentence (prev/next) |
+| `tts-settings` | service worker → offscreen | `{voice, speed}`: use from the next sentence |
+| `tts-status` (changed) | offscreen → service worker | also carries `total` |
 
-The offscreen page and its worker use the same load, generate and error messages as the Phase 1 spike's worker.
+Settings live in `chrome.storage.sync`; the service worker reads them when starting a reading and sends them with `tts-start`; the panel writes them and the service worker forwards changes with `tts-settings`.
 
-**Bundling:**
-- **onnxruntime `.wasm` files:** copied into `dist/` and found through `env.wasmPaths`. Manifest V3 forbids loading code from the internet, and the WebGPU backend still needs these files.
-- **Model weights:** still download from Hugging Face, which is allowed because they're data, not code.
+**State stays where it is:** the reading record in `chrome.storage.session`, live audio in the offscreen document, nothing kept in the service worker's variables. The panel holds no state of its own beyond what it's shown; it asks for the state when it opens.
 
-## Build and checks
-- `npm run build`: esbuild compiles `src/` to `dist/`, copies the manifest, HTML and `.wasm` files. You load `dist/` as the unpacked extension.
-- `npm run check` runs, in order: build, `tsc --noEmit`, Vitest unit tests, then the Playwright end-to-end test.
-- **Unit tests** cover:
-  - Sentence splitting, including the long-sentence split.
-  - Text clean-up.
-  - Readability extraction and the visible-text fallback, on saved HTML.
-  - The click → action table in "The toolbar button", written as a pure function of (stored state, clicked tab).
-- **End-to-end test:** launches Chromium with a **test build** of `dist/` and opens `test/fixtures/article.html` from a local server. It clicks the action, then checks the following:
-  - `tts-status` goes `loading → playing`, and the sentence index advances.
-  - A second click → `paused`, a third → `playing` from the same index.
-  - Navigating the tab → stopped and state cleared.
-  - It reaches `ended`.
-- **Fake TTS engine:** the test build swaps Kokoro for a fake engine that returns a short tone per sentence. A build flag swaps it in, so the fake engine never appears in the real build. Headless Chromium has no WebGPU, and this keeps the check to about a minute.
+## Checks
+`npm run check` must pass, with new tests:
+- **Unit:** voice list (15 voices, grade C or better, `af_heart` first); settings validation (speed clamped to 0.5–2.0 and rounded to 0.1, unknown voice falls back to `af_heart`); prev/next index rules (start, end, middle; playing vs paused).
+- **End-to-end** (fake TTS; the panel page is opened in a tab to drive it):
+  - the panel shows "Nothing playing", then title, "sentence n of m" and status during a reading;
+  - play/pause from the panel; the shortcut's handler does the Phase 2 click table;
+  - prev/next while playing and while paused;
+  - "Read this tab" appears only for another tab, and switches;
+  - a voice/speed change reaches the worker for the next sentence (the fake worker records the voice and speed it was asked for);
+  - settings survive a panel reload;
+  - preload: opening the panel opens the player and loads the model before any play;
+  - idle close after the (test-build) idle time, and not before.
+- All Phase 2 tests still pass, adjusted for the toolbar opening the panel.
 
 ## Done means
-1. `npm run check` passes, with its output shown.
-2. **First build step:** a quick check that WebGPU works inside the offscreen document's worker. If it doesn't, stop and report before building further. PLAN.md's fallback is to run TTS in the side panel page instead, which changes this spec.
-3. **You load `dist/`** and listen to it read 3 real articles you choose. Audio starts within a few seconds once the model is cached, with no gaps between sentences. Pause and resume work, both short and after 30+ seconds.
-4. **A subagent reviews the diff** against this spec and reports any gaps.
-5. Design choices are logged in `docs/DECISIONS.md`, and `CLAUDE.md` is updated: the current phase and the `build`/`check` commands.
+1. `npm run check` passes; show the output.
+2. **The timing numbers** from the measurement step, reported to you before any change aimed at the load itself.
+3. **You** load `dist/` and check: the panel opens from the toolbar; play/pause, prev/next, voice and speed work by ear; Alt+Shift+R works with the panel closed; the start after opening the panel is noticeably faster than 10 s; a 2-minute pause resumes instantly; the access prompt appears once.
+4. A subagent reviews the diff against this spec and reports gaps.
+5. Choices logged in `docs/DECISIONS.md`; `CLAUDE.md` updated.
 
-## Not in Phase 2
-Side panel, skip, speed and voice controls, highlighting, keyboard shortcuts, right-click menu, "read selection", text normalisation beyond whitespace, wasm fallback. These belong to Phase 3 or later, in PLAN.md.
-
-The `spike/` folder stays as it is, for reference. The Phase 0 files at the repo root are replaced by `src/`.
+## Not in 3a
+Highlighting, scroll-into-view, right-click "Read selection" / "Read from this paragraph" (all 3b), text normalisation (Phase 4), showing the current sentence's text in the panel (you chose not to).

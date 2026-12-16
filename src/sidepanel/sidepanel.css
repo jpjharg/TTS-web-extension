@@ -1,0 +1,64 @@
+:root {
+  color-scheme: light dark;
+  --fg: #1d1d1f;
+  --muted: #6b6b70;
+  --line: #d9d9de;
+  --surface: #f4f4f6;
+  --accent: #2f5fd0;
+  --accent-fg: #fff;
+  --warn: #8a5a00;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #ececef;
+    --muted: #a0a0a8;
+    --line: #3a3a40;
+    --surface: #26262b;
+    --accent: #7c9cff;
+    --accent-fg: #0d0d10;
+    --warn: #e0b050;
+  }
+}
+
+body { margin: 0; color: var(--fg); background: Canvas; }
+main { padding: 16px; display: grid; gap: 16px; }
+
+h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; overflow-wrap: anywhere; }
+.status { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.status.error { color: var(--warn); }
+
+.bar { height: 4px; border-radius: 2px; background: var(--surface); margin-top: 10px; overflow: hidden; }
+#bar-fill { height: 100%; width: 0; background: var(--accent); transition: width 0.3s; }
+
+.controls { display: flex; gap: 8px; }
+.controls button { flex: 1; font-size: 16px; }
+.controls .primary { flex: 2; }
+
+button {
+  font: inherit;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+button.wide { width: 100%; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.notice { border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
+.notice p { margin: 0; }
+
+.settings { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 16px; }
+.settings label { font-weight: 600; display: flex; justify-content: space-between; }
+.settings label output { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.settings input[type="range"] { width: 100%; accent-color: var(--accent); margin-bottom: 8px; }
+select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); }
+
+.hint { margin: 0; color: var(--muted); font-size: 12px; }
+kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+[hidden] { display: none !important; }
