@@ -4,7 +4,7 @@ A Chrome (Manifest V3) extension that reads web pages aloud with Kokoro-82M runn
 - How we work together is in docs/WORKFLOW.md.
 
 # Current phase
-Phase 3a: side panel, settings, shortcut, faster start. The spec is SPEC.md (earlier specs: docs/specs/).
+Phase 3b: highlighting, follow-along scrolling, right-click "Read from here". The spec is SPEC.md (earlier specs: docs/specs/).
 (Update this line at the start of each phase.)
 
 # Commands

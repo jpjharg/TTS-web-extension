@@ -66,7 +66,7 @@
 - On this machine, with the model cached: about **10 s from click to speech**; **no gaps** between sentences; short pause/resume is instant; resuming after a pause over 30 s reloads the model, again about 10 s.
 - **Open issue for Phase 3:** docs/specs/phase-2.md hoped for "a few seconds" once cached; 10 s misses that. Likely causes: creating the WebGPU session and compiling shaders, not the download. Options: keep the player open longer than 30 s when paused (memory vs. instant resume), and/or load the model as soon as the side panel opens rather than on the first click. Measure first: time `from_pretrained` against the first `generate`.
 
-## 2026-12-16 · Phase 3a · Interview choices (see SPEC.md)
+## 2026-12-16 · Phase 3a · Interview choices (see docs/specs/phase-3a.md)
 - **Toolbar button opens the side panel** (alternative: keep start/pause on the button). One place for every control; `Alt+Shift+R` keeps Phase 2's one-press start/pause/resume.
 - **Panel shows** play/pause, prev/next, speed, voice and progress, but not the current sentence's text (3b highlights it on the page instead).
 - **One shortcut** (play/pause) rather than three; fewer clashes with sites' own keys.
@@ -117,3 +117,17 @@
 ## 2026-12-16 · Phase 3a result · Short first part, measured
 - Real Chrome, model loaded from cache in 1.38 s (1.60 s total with the WebGPU check): **first audio 2.41 s after Play**, down from 6.6 s. The first part was 4.0 s of speech, ready in 2.40 s (the first generation after a load is slower than steady state).
 - **Audible gap at the cut (about 1.7 s, by the log):** the rest of the sentence (11.7 s of speech) was ready 8.13 s after asking, but the first part finished at about 6.4 s. So it's mostly waiting, not just the pause at the comma. You judged it passable and better than the long wait; parked for later (PLAN.md, Later).
+
+## 2026-12-16 · Phase 3b · Interview choices (see SPEC.md)
+- **Highlight the current sentence** (alternatives: sentence + word, which needs the timestamped model; whole paragraph).
+- **Follow the reading, pause following when you scroll;** it resumes when the sentence is back in view or via "Back to reading" in the panel (alternatives: always follow; never scroll; only one of the two ways back).
+- **Right-click menu: "Read from here" only** (alternatives: also "Read selection", "Read this page").
+- **Starts at the exact sentence right-clicked** (alternative: the start of that paragraph, more reliable to find).
+- **On the page already being read it jumps within the reading** (alternative: re-extract and start fresh there).
+- **A spot outside the article starts nothing and says why** (alternatives: the next sentence that is read; read that bit anyway).
+- **No click-to-jump on the page:** plain clicks stay the page's own.
+
+## 2026-12-16 · Phase 3b · Defaults chosen in the spec
+- **CSS Custom Highlight API for the highlight** (alternative: wrap the sentence in a `<span>`). It paints without touching the page's elements, so it can't break a site's layout or scripts, and removing it leaves nothing behind.
+- **A right-click recorder on all pages, only with all-sites access** (alternative: none, so "Read from here" would work only on tabs already read). Chrome's menu click doesn't say where you clicked; a script has to have been on the page at the moment of the right-click.
+- **The "not in the article" note shows on the page** (alternative: badge or panel only). It's where you're looking, and the panel may be closed.
