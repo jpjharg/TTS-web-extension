@@ -6,9 +6,34 @@
 
 import type { Settings } from "./settings";
 
-/** Service worker -> content script (chrome.tabs.sendMessage). Reply: ExtractResult. */
+/** Service worker -> content script (chrome.tabs.sendMessage). Reply: ExtractResult.
+ *  The content script also keeps the sentences, to find them on the page. */
 export interface ExtractMessage {
   type: "extract";
+}
+
+// --- Service worker -> content script, about the page (chrome.tabs.sendMessage) ---
+
+export type PageMessage =
+  /** Highlight sentence `index` (and keep it in view if following); null removes it. */
+  | { type: "page-highlight"; index: number | null }
+  /** Follow the reading again and scroll to the sentence ("Back to reading", or a new reading). */
+  | { type: "page-follow" }
+  /** Which sentence did the last right-click land on? Reply: LocateResult. */
+  | { type: "page-locate-click" }
+  /** Show a short note on the page for about 3 seconds. */
+  | { type: "page-note"; text: string };
+
+export type LocateResult =
+  | { index: number }
+  /** "outside": the spot isn't in the article; "no-click": no right-click was noted on this page. */
+  | { index: null; reason: "outside" | "no-click" };
+
+/** Content script -> service worker: you scrolled away (following off) or back (on). */
+export interface PageFollowingMessage {
+  target: "background";
+  type: "page-following";
+  following: boolean;
 }
 
 export interface ExtractResult {
@@ -73,7 +98,7 @@ export interface OffscreenIdleMessage {
 
 // --- Side panel <-> service worker --------------------------------------------
 
-export type PanelCommand = "play-pause" | "read-this-tab" | "prev" | "next";
+export type PanelCommand = "play-pause" | "read-this-tab" | "prev" | "next" | "back-to-reading";
 
 /** Side panel -> service worker. Reply: PanelCommandResult. */
 export interface PanelCommandMessage {
@@ -114,6 +139,8 @@ export interface PanelState {
     status: TtsStatus;
     progress?: number;
     message?: string;
+    /** False while you've scrolled away from the highlighted sentence. */
+    following: boolean;
   };
 }
 
@@ -130,7 +157,8 @@ export type BackgroundMessage =
   | OffscreenIdleMessage
   | PanelCommandMessage
   | PanelGetStateMessage
-  | PreloadMessage;
+  | PreloadMessage
+  | PageFollowingMessage;
 
 // --- Inside the offscreen document: page <-> its TTS worker (postMessage) ---
 

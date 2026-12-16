@@ -21,6 +21,18 @@ export interface Reading {
   message?: string;
   /** Newest player run seen; older statuses are ignored (see TtsStatusMessage.run). */
   playerRun?: number;
+  /** False while you've scrolled away from the highlighted sentence (default: true). */
+  following?: boolean;
+}
+
+/** The sentence the page should highlight for a reading: while playing or
+ *  paused; "keep" while (re)loading, so the highlight doesn't flicker; null
+ *  when there's nothing to highlight. */
+export function highlightFor(r: Reading | undefined): number | null | "keep" {
+  if (!r) return null;
+  if (r.status === "playing" || r.status === "paused") return r.index < r.total ? r.index : null;
+  if (r.status === "loading" || r.status === "downloading") return "keep";
+  return null; // ended or error
 }
 
 export type ClickAction =

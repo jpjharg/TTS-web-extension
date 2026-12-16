@@ -96,6 +96,8 @@ function render(): void {
   $<HTMLButtonElement>("prev").disabled = !active || !r.total;
   $<HTMLButtonElement>("next").disabled = !active || !r.total;
   $("read-this-tab").hidden = !active || panelTabId === undefined || r.tabId === panelTabId;
+  // You scrolled the page away from the sentence being read.
+  $("back-to-reading").hidden = !active || r.following;
 }
 
 async function refreshState(): Promise<void> {
@@ -143,6 +145,7 @@ async function showShortcut(): Promise<void> {
 
 $("play").addEventListener("click", () => void send("play-pause"));
 $("read-this-tab").addEventListener("click", () => void send("read-this-tab"));
+$("back-to-reading").addEventListener("click", () => void send("back-to-reading"));
 $("prev").addEventListener("click", () => void send("prev"));
 $("next").addEventListener("click", () => void send("next"));
 $("allow").addEventListener("click", () => void allowAccess());
