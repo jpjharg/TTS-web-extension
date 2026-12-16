@@ -1,0 +1,17 @@
+{
+  "name": "read-aloud",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Chrome extension that reads web pages aloud with Kokoro-82M running in the browser.",
+  "scripts": {
+    "spike:build": "esbuild spike/src/main.js spike/src/worker.js --bundle --format=esm --platform=browser --outdir=spike/dist",
+    "spike": "npm run spike:build && serve spike"
+  },
+  "dependencies": {
+    "kokoro-js": "^1.2.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "serve": "^14.2.8"
+  }
+}

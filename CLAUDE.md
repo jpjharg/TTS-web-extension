@@ -4,11 +4,12 @@ A Chrome (Manifest V3) extension that reads web pages aloud with Kokoro-82M runn
 - How we work together is in docs/WORKFLOW.md.
 
 # Current phase
-Phase 0: hand-written hello-world extension, no build tools yet.
+Phase 1: Kokoro speed spike in a plain web page (spike/), not part of the extension.
 (Update this line at the start of each phase.)
 
 # Commands
-(None yet. Add the build and `npm run check` commands here once Phase 1/2 creates them.)
+- Phase 1 spike: `npm run spike` (bundles spike/src/main.js into spike/dist/ with esbuild, then serves spike/ at http://localhost:3000). Build only: `npm run spike:build`.
+- (Add `npm run check` here once Phase 2 creates it.)
 
 # Rules
 - Pieces talk only via chrome.runtime / chrome.tabs messages. Keep no state in the service worker: Chrome kills it when idle.
