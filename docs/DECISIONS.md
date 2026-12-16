@@ -106,3 +106,10 @@
 ## 2026-12-16 · Phase 3a result · Listening test and timings
 - Works and sounds right by ear: panel, play/pause, prev/next, voice and speed changes, shortcut, long-ish pauses. Access prompt appears once (see above).
 - Timing with the model preloaded: first audio **6.6 s** after Play, almost all of it generating the first sentence (15 s of speech at RTF 0.43). Short sentences come back in about 1 s. So the remaining wait is the length of the first sentence, not the model.
+
+## 2026-12-16 · Phase 3a · Faster start: a short first part
+- **Choice:** When playback starts from nothing (play, resume after the player closed, prev/next), the first sentence is generated in two parts: up to the earliest comma, semicolon, colon or spaced dash between 30 and 80 characters, then the rest. Sentences of up to 100 characters stay whole; with no such break, only sentences over 160 characters are cut, at a space. The two parts play back to back as one sentence (same number, one status). Later sentences stay whole.
+- **Alternatives:** Small chunks everywhere (e.g. 5 words): the fastest start, but Kokoro plans intonation per chunk and picks its voice style by input length, so the rhythm becomes choppy and pronunciation across a cut can go wrong. Clause-sized chunks everywhere: a smaller version of the same cost. Leaving it: 6.6 s to first audio when the model was already loaded, because the first sentence happened to be 15 s of speech.
+- **Why:** Your timing showed the wait was generating one long first sentence (RTF 0.43). After that, generation runs ahead of playback, so only the first sentence matters. A cut at a comma falls where a speaker pauses anyway, and only once per start.
+- **Known edge:** a voice or speed change during the short first part also changes the rest of that sentence (not only the next sentence).
+- Expected 1–1.5 s to first audio when preloaded; **not yet measured** in real Chrome.

@@ -71,7 +71,7 @@ export async function shortcut(sw: Worker, url: string): Promise<void> {
 export const reading = (sw: Worker) =>
   sw.evaluate(async () => (await chrome.storage.session.get("reading")).reading as Reading | undefined);
 
-export type Event = { status: string; index: number; voice?: string; speed?: number };
+export type Event = { status: string; index: number; voice?: string; speed?: number; /** ms, when the service worker got it */ at: number };
 /** Every tts-status the service worker accepted, in order. */
 export const events = (sw: Worker) =>
   // @ts-expect-error test hook, only present in the test build

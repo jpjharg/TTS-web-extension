@@ -54,3 +54,40 @@ export function readingSentences(title: string, text: string): string[] {
   if (!t || cleanText(text).startsWith(t)) return body;
   return [...splitLong(t), ...body];
 }
+
+/** Limits for the short first piece (see splitLeadIn). Characters; speech runs
+ *  at roughly 15 characters a second. */
+export const LEAD_IN = { min: 30, max: 80, keepWhole: 100, minTail: 20, spaceSplitAbove: 160 };
+
+/**
+ * When playback starts from nothing (play, resume after the player closed,
+ * prev/next), the first sentence is generated in two pieces so the first
+ * audio comes sooner: the head is cut at the earliest comma, semicolon, colon
+ * or dash between 30 and 80 characters in. Sentences up to 100 characters stay
+ * whole (already quick). With no such break, only a long sentence (over 160
+ * characters) is cut, at a space. Returns 1 or 2 pieces; joined, they are the
+ * sentence.
+ */
+export function splitLeadIn(sentence: string): string[] {
+  const s = sentence.trim();
+  if (s.length <= LEAD_IN.keepWhole) return [s];
+
+  let cut = -1;
+  for (const m of s.matchAll(/[,;:](?=\s)|\s[—–-](?=\s)/g)) {
+    const end = m.index + m[0].length; // just after the punctuation
+    if (end > LEAD_IN.max) break;
+    if (end >= LEAD_IN.min) {
+      cut = end;
+      break; // the earliest break is the fastest start
+    }
+  }
+  if (cut < 0 && s.length > LEAD_IN.spaceSplitAbove) {
+    const space = s.lastIndexOf(" ", 60);
+    if (space >= 40) cut = space;
+  }
+  if (cut < 0) return [s];
+
+  const head = s.slice(0, cut).trim();
+  const tail = s.slice(cut).trim();
+  return tail.length < LEAD_IN.minTail ? [s] : [head, tail];
+}

@@ -223,3 +223,28 @@ test("a tab that can't be read leaves the current reading alone", async ({ conte
   expect(after.status).toBe("paused");
   expect(await badge(sw)).toBe("II");
 });
+
+// --- Short first part (splitLeadIn) ---------------------------------------------------
+
+test("a jump to a long sentence plays its two parts as one sentence, then carries on in order", async ({ context, sw }) => {
+  const { url } = await openPage(context);
+  const panel = await openPanel(context, sw, await tabIdOf(sw, url));
+  await panel.locator("#play").click();
+  await expect.poll(async () => (await reading(sw))?.status, { timeout: 20_000 }).toBe("playing");
+  await panel.locator("#play").click(); // pause
+  await expect.poll(async () => (await reading(sw))?.status).toBe("paused");
+  // Sentence index 4 of article.html is 132 characters and gets cut at its comma.
+  while ((await reading(sw))!.index < 4) await panel.locator("#next").click();
+  while ((await reading(sw))!.index > 4) await panel.locator("#prev").click();
+  await expect.poll(async () => (await reading(sw))?.index).toBe(4);
+
+  const before = (await events(sw)).length;
+  await panel.locator("#play").click(); // resume: plays from the cut sentence
+  await expect.poll(async () => (await reading(sw))?.index ?? 0, { timeout: 20_000 }).toBeGreaterThanOrEqual(7);
+  const playing = (await events(sw)).slice(before).filter((e) => e.status === "playing");
+  expect(playing.slice(0, 3).map((e) => e.index)).toEqual([4, 5, 6]); // reported once each, nothing skipped
+  // Each fake clip is 0.3 s: the cut sentence is two clips, the next one is one.
+  const [s4, s5, s6] = playing;
+  expect(s5.at - s4.at).toBeGreaterThan(500);
+  expect(s6.at - s5.at).toBeLessThan(500);
+});

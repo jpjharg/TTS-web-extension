@@ -248,7 +248,7 @@ async function onPanelCommand(msg: PanelCommandMessage): Promise<PanelCommandRes
 }
 
 async function onStatus(msg: TtsStatusMessage): Promise<void> {
-  if (__TEST__) testHooks.events.push({ status: msg.status, index: msg.index, voice: msg.voice, speed: msg.speed });
+  if (__TEST__) testHooks.events.push({ status: msg.status, index: msg.index, voice: msg.voice, speed: msg.speed, at: Date.now() });
   const reading = await getReading();
   if (!reading || reading.readingId !== msg.readingId) return; // stopped or replaced meanwhile
   if (msg.run < (reading.playerRun ?? 0)) return; // sent before a seek/restart: stale
@@ -337,7 +337,7 @@ chrome.tabs.onUpdated.addListener((tabId, change) =>
 // Test build only: lets the end-to-end test press the shortcut and see every status.
 const testHooks = {
   onShortcut: (tab: chrome.tabs.Tab) => serial(() => onShortcut(tab)),
-  events: [] as { status: string; index: number; voice?: string; speed?: number }[],
+  events: [] as { status: string; index: number; voice?: string; speed?: number; at: number }[],
 };
 if (__TEST__) (globalThis as unknown as { readAloud: typeof testHooks }).readAloud = testHooks;
 

@@ -15,7 +15,7 @@ import type {
   WorkerReply,
   WorkerRequest,
 } from "../shared/messages";
-import { readingSentences } from "../shared/sentences";
+import { readingSentences, splitLeadIn } from "../shared/sentences";
 import { DEFAULT_SETTINGS, type Settings } from "../shared/settings";
 
 const LOOKAHEAD = 2; // sentences generated ahead of the one playing
@@ -81,6 +81,12 @@ let clips = new Map<number, Promise<Clip>>();
 let modelReady: Promise<unknown> | null = null;
 let modelLoaded = false;
 let startedAt = 0; // when the current tts-start arrived, for the timing log
+/** Playback is starting from nothing (start, restart, prev/next): the next
+ *  sentence played is cut into a short first part and the rest (splitLeadIn),
+ *  so the first audio comes sooner. */
+let leadIn = false;
+/** The rest of a sentence whose short first part has been asked for. */
+let rest: { index: number; text: string } | null = null;
 
 function report(status: TtsStatus, extra: Partial<TtsStatusMessage> = {}): void {
   // Paused while the model is still loading: keep showing "paused".
@@ -132,20 +138,28 @@ function ensureModel(): Promise<unknown> {
   return modelReady;
 }
 
+/** Ask the worker for one piece of audio. */
+function makeClip(text: string, label: string): Promise<Clip> {
+  const used = { ...settings };
+  const t0 = performance.now();
+  const c = request({ type: "generate", run: gen, text, ...used }).then((reply) => {
+    if (reply.type !== "generated") throw new Error(`unexpected worker reply ${reply.type}`);
+    const buf = ctx.createBuffer(1, reply.samples.length, reply.samplingRate);
+    buf.copyToChannel(reply.samples as Float32Array<ArrayBuffer>, 0);
+    // Time from request to audio; includes waiting behind earlier requests.
+    console.log(`[offscreen] timing: ${label} ready ${secs(performance.now() - t0)} after asking (${buf.duration.toFixed(1)} s of audio)`);
+    return { buf, ...used };
+  });
+  c.catch(() => {}); // errors are handled where it's awaited
+  return c;
+}
+
+/** Audio for sentence i (or, if its first part was cut off, the rest of it). */
 function audioFor(i: number): Promise<Clip> {
   let c = clips.get(i);
   if (!c) {
-    const used = { ...settings };
-    const t0 = performance.now();
-    c = request({ type: "generate", run: gen, text: sentences[i], ...used }).then((reply) => {
-      if (reply.type !== "generated") throw new Error(`unexpected worker reply ${reply.type}`);
-      const buf = ctx.createBuffer(1, reply.samples.length, reply.samplingRate);
-      buf.copyToChannel(reply.samples as Float32Array<ArrayBuffer>, 0);
-      // Time from request to audio; includes waiting behind earlier requests.
-      console.log(`[offscreen] timing: sentence ${i + 1} ready ${secs(performance.now() - t0)} after asking (${buf.duration.toFixed(1)} s of audio)`);
-      return { buf, ...used };
-    });
-    c.catch(() => {}); // errors are handled where it's awaited
+    const isRest = rest?.index === i;
+    c = makeClip(isRest ? rest!.text : sentences[i], `sentence ${i + 1}${isRest ? " (rest)" : ""}`);
     clips.set(i, c);
   }
   return c;
@@ -162,23 +176,44 @@ async function playCurrent(myRun: number): Promise<void> {
     report("ended");
     return;
   }
+  // Starting from nothing: ask for a short first part of this sentence first.
+  let head: string | null = null;
+  if (leadIn) {
+    leadIn = false;
+    const pieces = splitLeadIn(sentences[index]);
+    if (pieces.length === 2) {
+      head = pieces[0];
+      rest = { index, text: pieces[1] };
+      clips.delete(index);
+    }
+  }
+  const continuing = !head && rest?.index === index; // playing the rest of a cut sentence
+
+  let headClip = head !== null ? makeClip(head, `sentence ${index + 1} (first part)`) : null;
+  let headGen = gen;
   for (let j = index; j <= Math.min(index + LOOKAHEAD, sentences.length - 1); j++) audioFor(j);
 
   let clip: Clip;
   for (;;) {
-    const p = audioFor(index);
+    const p = headClip ?? audioFor(index);
     try {
       clip = await p;
       break;
     } catch (err) {
       if (myRun !== run) return;
-      if (clips.get(index) !== p) continue; // dropped by a settings change: make it again
+      if (headClip && gen !== headGen) {
+        // dropped by a settings change: make it again
+        headClip = makeClip(head!, `sentence ${index + 1} (first part)`);
+        headGen = gen;
+        continue;
+      }
+      if (!headClip && clips.get(index) !== p) continue; // dropped by a settings change: make it again
       report("error", { message: String(err) });
       return;
     }
   }
   if (myRun !== run) return;
-  clips.delete(index);
+  if (!headClip) clips.delete(index); // the rest of a cut sentence stays queued under its index
 
   const src = ctx.createBufferSource();
   src.buffer = clip.buf;
@@ -186,7 +221,11 @@ async function playCurrent(myRun: number): Promise<void> {
   src.onended = () => {
     if (myRun !== run || source !== src) return;
     source = null;
-    index++;
+    if (!headClip) {
+      // A whole sentence, or the rest of a cut one, has finished.
+      if (rest?.index === index) rest = null;
+      index++;
+    }
     void playCurrent(myRun);
   };
   source = src;
@@ -195,7 +234,7 @@ async function playCurrent(myRun: number): Promise<void> {
     console.log(`[offscreen] timing: first audio ${secs(performance.now() - startedAt)} after tts-start`);
     startedAt = 0;
   }
-  report(paused ? "paused" : "playing", paused ? {} : { voice: clip.voice, speed: clip.speed });
+  if (!continuing) report(paused ? "paused" : "playing", paused ? {} : { voice: clip.voice, speed: clip.speed });
 }
 
 function stopSource(): void {
@@ -225,6 +264,7 @@ async function start(id: number, title: string, text: string, startIndex: number
   }
   if (myRun !== run) return;
   if (!paused) report("loading"); // model ready; first sentence on its way
+  leadIn = true;
   await playCurrent(myRun);
 }
 
@@ -247,6 +287,8 @@ function seek(i: number): void {
   stopSource();
   dropPrepared();
   index = Math.max(0, Math.min(i, sentences.length));
+  rest = null;
+  leadIn = true;
   console.log(`[offscreen] seek to sentence ${index + 1}`);
   const myRun = run;
   // Still loading: play once it's ready, unless another seek/start/stop came first.
@@ -268,7 +310,9 @@ function changeSettings(s: Settings): void {
   console.log(`[offscreen] settings: ${settings.voice} at ${settings.speed}×, from the next sentence`);
   if (!sentences.length) return;
   dropPrepared();
-  const first = source ? index + 1 : index; // nothing playing yet: the current one is remade too
+  // Nothing playing yet, or only the first part of a cut sentence: the current
+  // one (or its rest) is remade too.
+  const first = source && rest?.index !== index ? index + 1 : index;
   for (let j = first; j <= Math.min(index + LOOKAHEAD, sentences.length - 1); j++) audioFor(j);
 }
 
@@ -278,6 +322,8 @@ function stop(): void {
   dropPrepared();
   sentences = [];
   index = 0;
+  rest = null;
+  leadIn = false;
   paused = false;
   startedAt = 0;
   void ctx.resume();
