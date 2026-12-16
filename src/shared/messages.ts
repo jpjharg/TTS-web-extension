@@ -1,6 +1,10 @@
 // Every message the extension's pieces send each other, defined in one place.
-// Imported by the service worker, content script and offscreen document so
-// TypeScript checks that senders and receivers agree on the shape.
+// Imported by the service worker, content script, offscreen document and side
+// panel so TypeScript checks that senders and receivers agree on the shape.
+// chrome.runtime.sendMessage reaches every extension page, so each message
+// carries a `target` and pages ignore messages not meant for them.
+
+import type { Settings } from "./settings";
 
 /** Service worker -> content script (chrome.tabs.sendMessage). Reply: ExtractResult. */
 export interface ExtractMessage {
@@ -13,16 +17,22 @@ export interface ExtractResult {
   source: "readability" | "visible-text";
 }
 
-/** Service worker -> offscreen document (chrome.runtime.sendMessage). */
+/** Service worker -> offscreen document. */
 export type OffscreenMessage =
-  | { target: "offscreen"; type: "tts-start"; readingId: number; title: string; text: string; index: number }
+  | ({ target: "offscreen"; type: "tts-start"; readingId: number; title: string; text: string; index: number } & Settings)
   | { target: "offscreen"; type: "tts-pause" }
   | { target: "offscreen"; type: "tts-resume" }
-  | { target: "offscreen"; type: "tts-stop" };
+  | { target: "offscreen"; type: "tts-stop" }
+  /** Jump to a sentence (prev/next). Keeps playing, or stays paused. */
+  | { target: "offscreen"; type: "tts-seek"; index: number }
+  /** Use these from the next sentence on. */
+  | ({ target: "offscreen"; type: "tts-settings" } & Settings)
+  /** Open the player early and load the model, so the first play is fast. */
+  | { target: "offscreen"; type: "tts-preload" };
 
 export type TtsStatus = "downloading" | "loading" | "playing" | "paused" | "ended" | "error";
 
-/** Offscreen document -> service worker (chrome.runtime.sendMessage). */
+/** Offscreen document -> service worker. */
 export interface TtsStatusMessage {
   target: "background";
   type: "tts-status";
@@ -31,10 +41,27 @@ export interface TtsStatusMessage {
   status: TtsStatus;
   /** Sentence currently playing (or about to). */
   index: number;
+  /** Number of sentences in the reading. */
+  total: number;
   /** Download progress, 0-100, while status is "downloading". */
   progress?: number;
   /** Error details when status is "error". */
   message?: string;
+  /** Voice and speed the playing sentence was made with (while "playing"). */
+  voice?: string;
+  speed?: number;
+  /** The player's run counter (bumped by start/stop/seek): a status from an
+   *  older run than the service worker last saw is stale and ignored. */
+  run: number;
+}
+
+/** The offscreen document's reply to every OffscreenMessage, sent after it has
+ *  handled the message: proof of delivery, plus what it now holds. */
+export interface PlayerReceipt {
+  received: true;
+  /** The reading the player holds now (0: none, e.g. a fresh preloaded player). */
+  readingId: number;
+  run: number;
 }
 
 /** Offscreen document -> service worker: nothing has played for a while; close me
@@ -44,16 +71,77 @@ export interface OffscreenIdleMessage {
   type: "offscreen-idle";
 }
 
+// --- Side panel <-> service worker --------------------------------------------
+
+export type PanelCommand = "play-pause" | "read-this-tab" | "prev" | "next";
+
+/** Side panel -> service worker. Reply: PanelCommandResult. */
+export interface PanelCommandMessage {
+  target: "background";
+  type: "panel-command";
+  command: PanelCommand;
+  /** The tab beside the panel. */
+  tabId: number;
+}
+
+export interface PanelCommandResult {
+  ok: boolean;
+  /** The extension may not read that tab yet: the panel should ask for access. */
+  needsAccess?: boolean;
+  /** Why it failed, for the panel to show (the current reading is unaffected). */
+  error?: string;
+}
+
+/** Side panel -> service worker. Reply: PanelState. */
+export interface PanelGetStateMessage {
+  target: "background";
+  type: "panel-get-state";
+}
+
+/** Side panel -> service worker: open the player and load the model now. */
+export interface PreloadMessage {
+  target: "background";
+  type: "preload";
+}
+
+/** What the panel shows. `reading` is null when nothing is being read. */
+export interface PanelState {
+  reading: null | {
+    tabId: number;
+    title: string;
+    index: number;
+    total: number;
+    status: TtsStatus;
+    progress?: number;
+    message?: string;
+  };
+}
+
+/** Service worker -> side panel(s), whenever the reading changes. */
+export interface StateChangedMessage {
+  target: "panel";
+  type: "state-changed";
+  state: PanelState;
+}
+
+/** Everything the service worker can receive via chrome.runtime.onMessage. */
+export type BackgroundMessage =
+  | TtsStatusMessage
+  | OffscreenIdleMessage
+  | PanelCommandMessage
+  | PanelGetStateMessage
+  | PreloadMessage;
+
 // --- Inside the offscreen document: page <-> its TTS worker (postMessage) ---
 
 export type WorkerRequest =
   | { id: number; type: "load" }
-  /** run: the player's run counter; the worker skips queued requests from an older run. */
-  | { id: number; type: "generate"; run: number; text: string; voice: string };
+  /** run: the player's generation counter; the worker skips queued requests from an older one. */
+  | { id: number; type: "generate"; run: number; text: string; voice: string; speed: number };
 
 export type WorkerReply =
   | { id: number; type: "progress"; progress: number }
-  | { id: number; type: "loaded" }
+  | { id: number; type: "loaded"; timings: Record<string, number> }
   | { id: number; type: "generated"; samples: Float32Array; samplingRate: number }
   | { id: number; type: "error"; message: string };
 

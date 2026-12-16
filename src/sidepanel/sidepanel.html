@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!-- The side panel: Chrome shows it beside the page when you click the toolbar
+     button. Its script (sidepanel.js) talks only to the service worker. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Read Aloud</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <main>
+    <section class="now" aria-live="polite">
+      <h1 id="title">Nothing playing</h1>
+      <p id="status" class="status">Press play to read this tab.</p>
+      <div class="bar" aria-hidden="true"><div id="bar-fill"></div></div>
+    </section>
+
+    <section class="controls">
+      <button id="prev" title="Previous sentence" aria-label="Previous sentence">&#x23EE;</button>
+      <button id="play" class="primary">Play</button>
+      <button id="next" title="Next sentence" aria-label="Next sentence">&#x23ED;</button>
+    </section>
+
+    <button id="read-this-tab" class="wide" hidden>Read this tab instead</button>
+
+    <section id="access" class="notice" hidden>
+      <p>To read tabs from this panel, Read Aloud needs access to the sites you read. Chrome will ask once; you can remove it later at chrome://extensions.</p>
+      <button id="allow" class="wide">Allow access</button>
+      <p id="access-declined" hidden>Press <kbd class="shortcut">Alt+Shift+R</kbd> (or allow access) to read this tab.</p>
+    </section>
+
+    <p id="notice" class="status error" role="status" hidden></p>
+
+    <section class="settings">
+      <label for="speed">Speed <output id="speed-value" for="speed">1.0×</output></label>
+      <input id="speed" type="range" min="0.5" max="2" step="0.1" value="1">
+
+      <label for="voice">Voice</label>
+      <select id="voice"></select>
+      <p class="hint">Changes apply from the next sentence.</p>
+    </section>
+
+    <p class="hint">Shortcut: <kbd class="shortcut">Alt+Shift+R</kbd> plays or pauses, even with this panel closed.</p>
+  </main>
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

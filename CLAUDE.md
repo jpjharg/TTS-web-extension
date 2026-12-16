@@ -9,12 +9,13 @@ Phase 3a: side panel, settings, shortcut, faster start. The spec is SPEC.md (ear
 
 # Commands
 - Build: `npm run build` (writes dist/; load dist/ as the unpacked extension).
-- Everything works: `npm run check` (build, `tsc --noEmit`, Vitest unit tests, Playwright end-to-end test on the fake-TTS build in dist-test/).
+- Everything works: `npm run check` (build, `tsc --noEmit`, Vitest unit tests, Playwright end-to-end tests on the fake-TTS build in dist-test/; about 2 minutes).
+- One end-to-end file: `npm run build:test && npx playwright test test/e2e/panel.spec.ts`
 - One unit test file: `npx vitest run test/unit/sentences.test.ts`
 - Phase 1 spike (reference only): `npm run spike`, then open http://localhost:3000.
 
 # Rules
-- Pieces talk only via chrome.runtime / chrome.tabs messages; every message type is defined in src/shared/messages.ts. Keep no state in the service worker: Chrome kills it when idle.
+- Pieces talk only via chrome.runtime / chrome.tabs messages; every message type is defined in src/shared/messages.ts. Every extension page hears every chrome.runtime message, so each carries a `target`; messages to the offscreen document must be confirmed (`{received: true}`). Keep no state in the service worker: Chrome kills it when idle.
 - TTS code lives only in src/offscreen/ (the model itself only in tts-worker.ts).
 - Never edit eval/gold/ (hand-labelled ground truth), once it exists.
 - I'm new to extensions and front-end code. When you add a file or a message type, say in one line what runs it and what it talks to.

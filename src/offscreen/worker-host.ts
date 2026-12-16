@@ -5,9 +5,10 @@
 import type { WorkerReply, WorkerRequest } from "../shared/messages";
 
 export interface Engine {
-  /** Load the model; report overall download progress 0-100. */
-  load(onProgress: (percent: number) => void): Promise<void>;
-  generate(text: string, voice: string): Promise<{ samples: Float32Array; samplingRate: number }>;
+  /** Load the model; report overall download progress 0-100. Returns how long
+   *  each step took, in ms, for the timing log. */
+  load(onProgress: (percent: number) => void): Promise<Record<string, number>>;
+  generate(text: string, voice: string, speed: number): Promise<{ samples: Float32Array; samplingRate: number }>;
 }
 
 export function serve(engine: Engine): void {
@@ -21,10 +22,10 @@ export function serve(engine: Engine): void {
       try {
         if (data.type === "generate" && data.run < latestRun) throw new Error("cancelled: reading was stopped");
         if (data.type === "load") {
-          await engine.load((progress) => post({ id: data.id, type: "progress", progress }));
-          post({ id: data.id, type: "loaded" });
+          const timings = await engine.load((progress) => post({ id: data.id, type: "progress", progress }));
+          post({ id: data.id, type: "loaded", timings });
         } else {
-          const { samples, samplingRate } = await engine.generate(data.text, data.voice);
+          const { samples, samplingRate } = await engine.generate(data.text, data.voice, data.speed);
           post({ id: data.id, type: "generated", samples, samplingRate }, [samples.buffer]);
         }
       } catch (err) {

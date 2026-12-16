@@ -65,3 +65,44 @@
 - **WebGPU works inside the offscreen document's worker** (docs/specs/phase-2.md Done means #2), so TTS stays in the offscreen document; the side-panel fallback isn't needed.
 - On this machine, with the model cached: about **10 s from click to speech**; **no gaps** between sentences; short pause/resume is instant; resuming after a pause over 30 s reloads the model, again about 10 s.
 - **Open issue for Phase 3:** docs/specs/phase-2.md hoped for "a few seconds" once cached; 10 s misses that. Likely causes: creating the WebGPU session and compiling shaders, not the download. Options: keep the player open longer than 30 s when paused (memory vs. instant resume), and/or load the model as soon as the side panel opens rather than on the first click. Measure first: time `from_pretrained` against the first `generate`.
+
+## 2026-12-16 · Phase 3a · Interview choices (see SPEC.md)
+- **Toolbar button opens the side panel** (alternative: keep start/pause on the button). One place for every control; `Alt+Shift+R` keeps Phase 2's one-press start/pause/resume.
+- **Panel shows** play/pause, prev/next, speed, voice and progress, but not the current sentence's text (3b highlights it on the page instead).
+- **One shortcut** (play/pause) rather than three; fewer clashes with sites' own keys.
+- **All-sites access, asked for once, as an optional permission** (alternative: keep only `activeTab` and tell you to press the shortcut on new tabs). Panel clicks don't grant `activeTab`, so without it the panel couldn't read a tab you switched to.
+- **Voice/speed changes apply from the next sentence**, remaking the sentences prepared ahead (alternative: let those play first, no pause).
+- **Keep the model loaded 5 minutes** when nothing plays (alternatives: 15 min; while the panel is open). Plus **preload** when the panel opens.
+- **Voices graded C or better only**: 15 voices (11 American, 4 British; the interview estimate of 12 was wrong).
+
+## 2026-12-16 · Phase 3a · Panel defaults chosen without asking
+- **Play/pause controls the current reading on whatever tab it is**; a "Read this tab" button appears when the panel is beside a different tab (alternative: play/pause always means "this tab", as the shortcut does). Lets the panel act as a remote for something playing in another tab.
+- **Access is asked for on a second click**, not on the first: the panel tries to read the tab, and only if Chrome refuses does it show an "Allow access" button (alternative: request on the first Play click). A permission prompt needs a direct user click, and the panel only learns it needs access after a round trip to the service worker, by which time Chrome may no longer count the click.
+- **Prev/next while paused** moves and stays paused; prev on the first sentence restarts it; next on the last ends the reading.
+- **Settings in `chrome.storage.sync`** (alternative: `local`): follows your Chrome profile; voice and speed are tiny.
+
+## 2026-12-16 · Phase 3a · The player confirms every message
+- **Choice:** The offscreen document answers each message with `{received: true}`; the service worker retries (for up to 2 s) until it gets that answer.
+- **Alternative:** Treat "sendMessage didn't throw" as delivered (Phase 2).
+- **Why:** Found by a failing test. With the side panel open, `chrome.runtime.sendMessage` succeeds as soon as *any* extension page is listening, so a message to a player that was still starting up could be silently lost, including `tts-start`.
+
+## 2026-12-16 · Phase 3a · Starting a new tab reads it before stopping the old reading
+- **Choice:** `startReading` extracts the new tab's text first, and only then stops the old reading.
+- **Alternative:** Stop the old reading first (Phase 2).
+- **Why:** If the new tab can't be read (no access yet, or a `chrome://` page), the old reading carries on instead of being lost.
+
+## 2026-12-16 · Phase 3a · Review fixes
+- **The player's receipt says what it holds.** Its reply to every message now carries the `readingId` it holds and its `run` counter. Resume and prev/next check it: a player reopened empty (e.g. by the panel's preload after a long pause) gets a fresh `tts-start` from the saved sentence instead of a `tts-resume` that would play nothing.
+- **Statuses carry the player's run;** the service worker ignores statuses from before the latest seek or restart, so a late "playing" can't move the position back.
+- **Seeks made while the model loads** each remember their own run; only the latest one starts playback (two quick clicks used to start the same sentence twice).
+- **A tab that can't be read no longer marks the current reading as failed.** The panel shows why; the badge shows "!" only if nothing else is playing or paused.
+- **After granting access, the panel retries as "Read this tab"**, not as play/pause, which could have paused a reading started in the meantime.
+- **Tests were checked against the bugs:** each new test was run with its bug put back and failed. One didn't at first (it read the saved state, which the service worker sets before the player acts), and now waits for the player's own report.
+
+## 2026-12-16 · Phase 3a · Found by hand: the toolbar click doesn't grant access to the tab
+- With the toolbar button set to open the side panel, Chrome does **not** grant `activeTab` for that tab, so the panel can't read even the tab it was opened from until all-sites access is allowed. Checked in real Chrome: "no access" from the panel's first Play; after "Allow access" and Chrome's prompt, reading started. The shortcut (Alt+Shift+R) still works without it.
+- Consequence: every panel user meets the access prompt once. The spec's "asks the first time it needs to" holds, but in practice that's the first Play.
+
+## 2026-12-16 · Phase 3a result · Listening test and timings
+- Works and sounds right by ear: panel, play/pause, prev/next, voice and speed changes, shortcut, long-ish pauses. Access prompt appears once (see above).
+- Timing with the model preloaded: first audio **6.6 s** after Play, almost all of it generating the first sentence (15 s of speech at RTF 0.43). Short sentences come back in about 1 s. So the remaining wait is the length of the first sentence, not the model.
