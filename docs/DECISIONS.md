@@ -26,7 +26,7 @@
 - **Why:** Steady real-time factor (generation time / audio length) on this machine: **webgpu+fp32 0.42**, wasm+q4 2.2, wasm+q8 2.65. Only WebGPU is faster than playback, by about 2.4×, which leaves room for sentence-by-sentence playback without gaps. The wasm runs were single-threaded (the page wasn't cross-origin isolated), so they are a lower bound; multi-threaded wasm is the fallback to try for machines without WebGPU, not needed now. The model loads fast enough once cached.
 - **For Phase 2:** verify first that WebGPU works inside the offscreen document (PLAN.md, Known gotchas); if not, run TTS in the side panel page instead. Run the model in a worker there, as in the spike.
 
-## 2026-12-16 · Phase 2 · Interview choices (see SPEC.md)
+## 2026-12-16 · Phase 2 · Interview choices (see docs/specs/phase-2.md)
 - **Toolbar button: start / pause / resume** (alternative: start / stop). You asked for pause; the 30-second offscreen close is handled by saving the sentence index in `chrome.storage.session` and restarting that sentence.
 - **Content script injected only on click** (`activeTab` + `scripting`), replacing Phase 0's `<all_urls>` content script. Narrower permission, and no "refresh the tab" step after reloading the extension.
 - **No WebGPU → clear error, no wasm fallback.** wasm was 2–3× slower than real time on this machine.
@@ -52,7 +52,7 @@
 ## 2026-12-16 · Phase 2 · The player closes itself after 30 s idle, instead of Chrome closing it
 - **Choice:** Create the offscreen document with reasons `AUDIO_PLAYBACK` **and** `WORKERS`, so Chrome doesn't close it after 30 s of silence. The document closes itself instead: after 30 s with nothing playing (paused, ended or failed) it sends `offscreen-idle`, and the service worker calls `chrome.offscreen.closeDocument()`. It never asks while the model is still loading.
 - **Alternative:** `AUDIO_PLAYBACK` only, letting Chrome close it after 30 s of silence (the first version).
-- **Why:** Found in the review. A first 300 MB model download has no audio and easily takes over 30 s, so Chrome would have closed the page mid-download and the badge would have stuck at "45%". Same user-visible pause behaviour as SPEC.md, but the 30 s is now our choice and could be lengthened.
+- **Why:** Found in the review. A first 300 MB model download has no audio and easily takes over 30 s, so Chrome would have closed the page mid-download and the badge would have stuck at "45%". Same user-visible pause behaviour as docs/specs/phase-2.md, but the 30 s is now our choice and could be lengthened.
 
 ## 2026-12-16 · Phase 2 · Review fixes: one queue in the service worker, reading ids, worker restart
 - **One queue:** every service worker handler (clicks, status messages, tab events) runs in arrival order through `serial()`. Otherwise a "playing" status arriving during a pause click could overwrite "paused".
@@ -62,6 +62,6 @@
 - **Download badge:** Transformers.js reports the same progress events for cached and downloaded files, so the worker checks Cache Storage first and shows "%" only for a real download.
 
 ## 2026-12-16 · Phase 2 result · Listening test passed
-- **WebGPU works inside the offscreen document's worker** (SPEC.md Done means #2), so TTS stays in the offscreen document; the side-panel fallback isn't needed.
+- **WebGPU works inside the offscreen document's worker** (docs/specs/phase-2.md Done means #2), so TTS stays in the offscreen document; the side-panel fallback isn't needed.
 - On this machine, with the model cached: about **10 s from click to speech**; **no gaps** between sentences; short pause/resume is instant; resuming after a pause over 30 s reloads the model, again about 10 s.
-- **Open issue for Phase 3:** SPEC.md hoped for "a few seconds" once cached; 10 s misses that. Likely causes: creating the WebGPU session and compiling shaders, not the download. Options: keep the player open longer than 30 s when paused (memory vs. instant resume), and/or load the model as soon as the side panel opens rather than on the first click. Measure first: time `from_pretrained` against the first `generate`.
+- **Open issue for Phase 3:** docs/specs/phase-2.md hoped for "a few seconds" once cached; 10 s misses that. Likely causes: creating the WebGPU session and compiling shaders, not the download. Options: keep the player open longer than 30 s when paused (memory vs. instant resume), and/or load the model as soon as the side panel opens rather than on the first click. Measure first: time `from_pretrained` against the first `generate`.
