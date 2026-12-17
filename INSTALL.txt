@@ -1,0 +1,48 @@
+READ ALOUD - install guide
+==========================
+
+Reads web pages aloud in a natural voice. Everything runs on your own
+computer: no account, and nothing you read is sent anywhere.
+
+You need: Google Chrome (or Edge/Brave), version 120 or newer.
+It is fastest on a computer with a reasonably recent graphics card.
+
+
+INSTALL (about a minute)
+------------------------
+1. Unzip this file into a folder you'll keep, for example
+   Documents\Read Aloud. (Chrome loads it from there every time, so
+   don't delete the folder.)
+2. In Chrome, go to:  chrome://extensions
+3. Turn on "Developer mode" (switch at the top right).
+4. Click "Load unpacked" and choose the folder you unzipped
+   (the one with manifest.json in it).
+5. Click the puzzle-piece icon on Chrome's toolbar and pin "Read Aloud",
+   so the blue speaker stays visible.
+
+Chrome may show a note about developer-mode extensions. That's normal for
+extensions installed this way.
+
+
+USE IT
+------
+- Click the blue speaker to open the panel beside the page, then Play.
+- The FIRST play downloads the voice model once (about 330 MB). The
+  toolbar badge shows the progress. After that it starts in a few seconds.
+- The first time, Chrome asks to let it read the sites you visit: click
+  Allow access, then Allow. (You can remove this later at
+  chrome://extensions.)
+- Alt+Shift+R: read / pause / resume the current tab.
+- Right-click any sentence -> "Read from here".
+- In the panel: previous/next sentence, speed, and 15 voices.
+- The sentence being read is highlighted, and the page scrolls with it.
+  Scroll away yourself and it stops following; "Back to reading" returns.
+
+
+IF SOMETHING'S WRONG
+--------------------
+- "!" on the badge: the page couldn't be read (e.g. Chrome's own pages).
+- Very slow speech: your browser may not support WebGPU. Try updating
+  Chrome.
+- To update: replace the folder's contents with a newer zip, then click
+  the reload arrow on Read Aloud at chrome://extensions.

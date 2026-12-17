@@ -367,7 +367,7 @@ async function onFollowing(following: boolean, tabId: number | undefined): Promi
 }
 
 async function onStatus(msg: TtsStatusMessage): Promise<void> {
-  if (__TEST__) testHooks.events.push({ status: msg.status, index: msg.index, voice: msg.voice, speed: msg.speed, at: Date.now() });
+  if (__TEST__) testHooks.events.push({ status: msg.status, index: msg.index, voice: msg.voice, speed: msg.speed, at: Date.now(), made: msg.made });
   const reading = await getReading();
   if (!reading || reading.readingId !== msg.readingId) return; // stopped or replaced meanwhile
   if (msg.run < (reading.playerRun ?? 0)) return; // sent before a seek/restart: stale
@@ -475,7 +475,7 @@ chrome.tabs.onUpdated.addListener((tabId, change) =>
 const testHooks = {
   onShortcut: (tab: chrome.tabs.Tab) => serial(() => onShortcut(tab)),
   onMenuClick: (tab: chrome.tabs.Tab) => serial(() => onMenuClick(tab)),
-  events: [] as { status: string; index: number; voice?: string; speed?: number; at: number }[],
+  events: [] as { status: string; index: number; voice?: string; speed?: number; at: number; made?: number }[],
 };
 if (__TEST__) (globalThis as unknown as { readAloud: typeof testHooks }).readAloud = testHooks;
 

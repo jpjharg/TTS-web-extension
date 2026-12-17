@@ -58,6 +58,7 @@ await writeFile(`${out}/manifest.json`, JSON.stringify(manifest, null, 2));
 await cp("src/offscreen/offscreen.html", `${out}/offscreen.html`);
 await cp("src/sidepanel/sidepanel.html", `${out}/sidepanel.html`);
 await cp("src/sidepanel/sidepanel.css", `${out}/sidepanel.css`);
+await cp("src/icons", `${out}/icons`, { recursive: true });
 
 // ONNX Runtime's WebGPU/WASM runtime. Transformers.js would fetch these from a
 // CDN, which Manifest V3 forbids, so they ship inside the extension.

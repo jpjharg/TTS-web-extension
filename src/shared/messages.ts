@@ -78,6 +78,8 @@ export interface TtsStatusMessage {
   /** The player's run counter (bumped by start/stop/seek): a status from an
    *  older run than the service worker last saw is stale and ignored. */
   run: number;
+  /** Test build only: how many clips the worker has made so far (not served from the cache). */
+  made?: number;
 }
 
 /** The offscreen document's reply to every OffscreenMessage, sent after it has

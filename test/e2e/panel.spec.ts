@@ -3,7 +3,7 @@
 // See fixtures.ts for the setup.
 
 import type { Page } from "@playwright/test";
-import { badge, events, expect, openPage, openPanel, playerOpen, reading, shortcut, statuses, tabIdOf, test } from "./fixtures";
+import { badge, events, expect, menuClick, openPage, openPanel, playerOpen, reading, recorderReady, shortcut, statuses, tabIdOf, test } from "./fixtures";
 
 const status = (panel: Page) => panel.locator("#status");
 
@@ -226,22 +226,27 @@ test("a tab that can't be read leaves the current reading alone", async ({ conte
 
 // --- Short first part (splitLeadIn) ---------------------------------------------------
 
-test("a jump to a long sentence plays its two parts as one sentence, then carries on in order", async ({ context, sw }) => {
-  const { url } = await openPage(context);
-  const panel = await openPanel(context, sw, await tabIdOf(sw, url));
-  await panel.locator("#play").click();
-  await expect.poll(async () => (await reading(sw))?.status, { timeout: 20_000 }).toBe("playing");
-  await panel.locator("#play").click(); // pause
-  await expect.poll(async () => (await reading(sw))?.status).toBe("paused");
+test("starting at a long sentence plays its two parts as one sentence, then carries on in order", async ({ context, sw }) => {
+  // Start fresh at sentence 4 with "Read from here", so nothing is cached yet
+  // (a sentence already made whole plays at once and isn't cut; Phase 5).
+  await recorderReady(sw);
+  const { page, url } = await openPage(context);
   // Sentence index 4 of article.html is 132 characters and gets cut at its comma.
-  while ((await reading(sw))!.index < 4) await panel.locator("#next").click();
-  while ((await reading(sw))!.index > 4) await panel.locator("#prev").click();
-  await expect.poll(async () => (await reading(sw))?.index).toBe(4);
+  const spot = await page.evaluate(() => {
+    const p = [...document.querySelectorAll("p")].find((el) => el.textContent!.includes("The keeper wound the clockwork"))!;
+    const text = p.firstChild as Text;
+    const at = text.data.indexOf("The keeper wound the clockwork");
+    const range = document.createRange();
+    range.setStart(text, at + 4);
+    range.setEnd(text, at + 10);
+    const r = range.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await page.mouse.click(spot.x, spot.y, { button: "right" });
+  await menuClick(sw, url);
 
-  const before = (await events(sw)).length;
-  await panel.locator("#play").click(); // resume: plays from the cut sentence
   await expect.poll(async () => (await reading(sw))?.index ?? 0, { timeout: 20_000 }).toBeGreaterThanOrEqual(7);
-  const playing = (await events(sw)).slice(before).filter((e) => e.status === "playing");
+  const playing = (await events(sw)).filter((e) => e.status === "playing");
   expect(playing.slice(0, 3).map((e) => e.index)).toEqual([4, 5, 6]); // reported once each, nothing skipped
   // Each fake clip is 0.3 s: the cut sentence is two clips, the next one is one.
   const [s4, s5, s6] = playing;

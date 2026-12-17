@@ -4,11 +4,13 @@ A Chrome (Manifest V3) extension that reads web pages aloud with Kokoro-82M runn
 - How we work together is in docs/WORKFLOW.md.
 
 # Current phase
-Phase 4 (changed): text normalisation; the extraction eval is postponed. The spec is SPEC.md (earlier specs: docs/specs/).
+Phase 5: audio cache, icon, a zip to share, README. The spec is SPEC.md (earlier specs: docs/specs/).
 (Update this line at the start of each phase.)
 
 # Commands
 - Build: `npm run build` (writes dist/; load dist/ as the unpacked extension).
+- Shareable zip: `npm run package` (writes release/read-aloud-<version>.zip with INSTALL.txt).
+- Icons: `node scripts/make-icons.mjs` remakes src/icons/ from speaker_icon.png.
 - Everything works: `npm run check` (build, `tsc --noEmit`, Vitest unit tests, Playwright end-to-end tests on the fake-TTS build in dist-test/; about 2 minutes).
 - One end-to-end file: `npm run build:test && npx playwright test test/e2e/panel.spec.ts`
 - One unit test file: `npx vitest run test/unit/sentences.test.ts`
