@@ -10,7 +10,7 @@
     "test": "vitest run",
     "e2e": "npm run build:test && playwright test",
     "check": "npm run build && npm run typecheck && npm run test && npm run e2e",
-    "spike:build": "esbuild spike/src/main.js spike/src/worker.js --bundle --format=esm --platform=browser --outdir=spike/dist",
+    "spike:build": "esbuild spike/src/main.js spike/src/worker.js spike/src/listen.js --bundle --format=esm --platform=browser --outdir=spike/dist",
     "spike": "npm run spike:build && serve spike"
   },
   "dependencies": {

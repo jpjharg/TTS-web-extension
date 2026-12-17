@@ -169,3 +169,19 @@
 ## 2026-12-17 · Phase 4 · Defaults chosen in the spec
 - **Skipping happens at extraction; fixing happens per sentence just before speaking** (alternative: both on the text before it's split). Skipped content isn't on the reading's list at all, so numbering stays simple. Fixes must not change the sentence list or its text, because the page highlight and "Read from here" find sentences on the page by their original letters and digits; dropping "[3]" earlier would stop those sentences being found.
 - **A sentence that's empty after fixing is skipped silently** (e.g. a stray "[12]").
+
+## 2026-12-17 · Phase 4 · Review fixes
+- **Skipping never removes the page itself:** a code block or layout table holding more than half the page's text is kept (old-style sites laid out in a table; plain .txt files, which Chrome shows in a `<pre>`). **A table is skipped if it looks like data:** header cells or a caption (however big), or a grid of short cells.
+- **Skipped parts are removed before Readability runs** (alternative: after). Found by a test: with a big table, Readability turns the `<table>` into a plain box, and its cells were read out.
+- **The page highlight ignores the same skipped parts**, so sentences after a big table are still found (the look-ahead limit would otherwise lose them).
+- **The non-article fallback cuts a skipped part only where the text before it matches** (alternative: the first place its words appear). Found by a test: a code block `npm install` cut those words out of "Run npm install first." earlier on the page. If no place matches, nothing is cut: better a code line read out than a sentence lost.
+- **Previous skips back over empty sentences** (a footnote-only line); before, it bounced forward to where you were.
+- **The look-ahead counts only sentences with something to say**, so empty ones don't cause a gap.
+- **Letter footnotes must be lowercase** ([a], as on Wikipedia), so labels like [A] stay. **Accepted:** code like `x[1]` or `m[i]` in running text loses its index (it looks exactly like a footnote); code blocks are skipped anyway.
+- **Credit lines** must be short (60 characters) and not end like a sentence, and only start with image/photo/illustration words, so "Credit: what lenders look at" is kept.
+- **Accepted:** a lone heading that is only "Print", "Save" or "Comments" is dropped as clutter, as the spec says.
+- **Smaller:** "&&" and "VS Code" stay; "e.g.:" and "~$5" are fixed; a hyphen between numbers ("3 - 2") is left alone.
+
+## 2026-12-17 · Phase 4 result · Listening test
+- You listened to the 24 raw number/date/unit examples on `/listen.html`: Kokoro reads them well enough on its own (its built-in text handling covers most of them), so **no number rules were added** (`NUMBER_RULES` stays empty). Revisit if a real page reads a number badly: add the example to the listening page and a rule with a test.
+- The other fixes (footnotes, URLs, symbols, abbreviations, dashes) sounded right to you.
