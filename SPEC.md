@@ -1,79 +1,63 @@
-# Phase 3b spec: highlighting, follow-along scrolling, "Read from here"
+# Phase 4 spec: text normalisation
 
-Dec 16, 2026 · from the Phase 3b interview. Second half of Phase 3 in `docs/PLAN.md`. Builds on Phase 2 (`docs/specs/phase-2.md`) and Phase 3a (`docs/specs/phase-3a.md`), whose behaviour still holds unless this spec changes it.
+Dec 17, 2026 · from the Phase 4 interview. **Changed from `docs/PLAN.md`:** the extraction eval (30–50 hand-labelled pages) is postponed. Readability works on your pages, and "Read from here" covers the ones it gets wrong. This phase does the part you hear: making the text *sound* right. Builds on Phases 2, 3a and 3b (`docs/specs/`), whose behaviour still holds.
 
 ## Goal
-See where it is on the page: the sentence being read is highlighted and kept in view. Start reading from any sentence with a right-click.
+Things that sound wrong read aloud are fixed or skipped: footnote markers, URLs, symbols, captions, code, tables and page clutter. Numbers get fixed only where listening shows Kokoro gets them wrong.
 
 ## Behaviour
 
-### Highlight
-- **The sentence being spoken is highlighted** on the page with a soft background colour. The page's own layout, text and links are untouched (no elements added around the text).
-- It moves when the sentence changes: playing on, prev/next, "Read from here".
-- **Paused:** the highlight stays. **Ended, stopped, or the reading moves to another tab:** it's removed.
-- **A sentence that can't be found on the page** (the extracted text sometimes differs from what's shown, e.g. the title or text joined across odd layouts) simply gets no highlight. Reading carries on.
-- With the short first part (Phase 3a), the whole sentence is highlighted while either part plays.
+### Skipped entirely (never read, never highlighted)
+| What | Examples |
+| --- | --- |
+| **Image captions** | `<figcaption>` text; credit lines like "Image: Getty", "Photo by …", "Illustration: …" |
+| **Code blocks** | `<pre>` blocks in docs and tech blogs. Code words inside a sentence (`npm install`) are still read. |
+| **Tables** | `<table>` contents |
+| **Page clutter lines** | A whole line that's only "Advertisement", "Share this", "Subscribe", "Sign up", "Read more", "Continue reading", "4 min read", "Listen to this article", "Skip to content" and similar. Only short lines that are *nothing but* the phrase: a sentence that contains "read more" is kept. |
 
-### Following the reading (scrolling)
-- **The page keeps the highlighted sentence in view.** When the sentence goes off screen, the page scrolls it smoothly to about the middle. No scrolling while it's already visible.
-- **If you scroll the page yourself, following pauses**, so you can read ahead or look back without being pulled away.
-- **Following comes back** in either of two ways:
-  - the highlighted sentence is back in view (you scrolled back to it), or
-  - you press **"Back to reading"** in the side panel. It appears only while following is paused, and it scrolls to the sentence.
-- Following belongs to the reading. A new reading (or "Read from here") starts with following on.
+These are removed when the page's text is extracted, both from Readability's output and from the visible-text fallback. So sentence numbers, the panel's "sentence n of m", the highlight and "Read from here" all agree. If a whole page is only skipped content, it gets Phase 2's "This page has no text to read."
 
-### Right-click "Read from here"
-- One item in the page's right-click menu: **"Read from here"**. It appears on any normal page (not on `chrome://` pages, where extensions can't run).
-- **It starts at the exact sentence you right-clicked**, and reads on to the end of the page.
-- **On the page that's already being read:** it jumps within the current reading, like prev/next. Playing → plays from there at once; paused → moves there and stays paused.
-- **On any other page:** stops any reading elsewhere and reads this page from that sentence, as Phase 2's "start on this tab" does, but from that sentence.
-- **If the spot isn't part of what we read** (a sidebar, caption, comment or menu that the extraction left out): **nothing starts**, and a small note appears on the page for about 3 seconds: "That part isn't in the article, so Read Aloud can't start there." Any current reading carries on.
+### Fixed before speaking
+Each sentence is rewritten just before it's spoken. The highlight still marks the original sentence on the page, and sentence numbers don't change. **A sentence that comes out empty is skipped silently**: no gap, no error.
 
-### Knowing where you right-clicked
-Chrome tells the extension *that* the menu item was chosen but not *where* on the page. So a small script has to note the spot when you right-click:
-- **With all-sites access granted** (Phase 3a's panel prompt): a small script runs on every page and notes the last right-click position. It's also added to tabs already open when Chrome starts or when access is granted.
-- **Without it:** it only knows the spot on tabs it has already read. Elsewhere, "Read from here" shows the note "Allow access in the Read Aloud panel to use Read from here" and starts nothing.
+| What | Before → spoken |
+| --- | --- |
+| **Footnote markers** | `[3]`, `[12][13]`, `[a]`, `[citation needed]`, `[note 1]`, `[edit]` → removed |
+| **URLs** | `https://www.bbc.co.uk/news/articles/x123` → "bbc.co.uk"; `example.com/page` → "example.com" |
+| **Emails** | `jo.bloggs@example.com` → "jo.bloggs at example.com" |
+| **Symbols** | `&` → "and"; `%` → "percent"; `°C`/`°F` → "degrees Celsius/Fahrenheit"; `~5` → "about 5"; `+`/`=` between numbers → "plus"/"equals"; `/` between words ("and/or") → "or"; `→` → "to" |
+| **Abbreviations** | e.g. → "for example"; i.e. → "that is"; etc. → "etcetera"; vs./vs → "versus"; approx. → "approximately"; cf. → "compare" |
+| **Dashes** | a spaced dash ("then — later") reads as a pause, not "dash" |
+| **Numbers, dates, units** | **Only where the listening test shows Kokoro is wrong** (below). Candidates: 1,200; 3.5; 2024–25; 1990s; 3rd; 14:30; 12 km; 5kg; £3.50; 50–60; 3/4; 10x |
+
+### Listening test (decides the number rules)
+- A page in the Phase 1 spike (`npm run spike`, then `/listen.html`) lists tricky examples. Each has a **Raw** and a **Fixed** button, spoken by Kokoro with your voice choice.
+- **You** listen to the raw versions and say which sound wrong. Number rules are written **only for those**; the rest are left to Kokoro.
+- The same page also covers the rules above, so you can hear that "Fixed" really sounds better.
 
 ## Architecture changes
 
 | Piece | File | Change |
 | --- | --- | --- |
-| Manifest | `src/manifest.json` | Add `contextMenus` permission |
-| Content script | `src/content/index.ts` | Keeps the extracted sentences; finds each one on the page; highlights with the CSS Custom Highlight API (`CSS.highlights`, no page changes); follows and detects your own scrolling; maps a right-click spot to a sentence; shows the on-page note |
-| Right-click recorder (new) | `src/content/recorder.ts` | Tiny script registered on all pages (only with all-sites access) that notes the last right-click position for the content script |
-| Shared (new) | `src/shared/locate.ts` | Finding sentences in the page's text and mapping a text position to a sentence: plain functions, unit-tested with jsdom |
-| Service worker | `src/background/index.ts` | Creates the menu item; handles its clicks; tells the page which sentence to highlight; registers the recorder when access is granted; forwards following state to the panel |
-| Side panel | `src/sidepanel/` | "Back to reading" button while following is paused |
+| Shared (new) | `src/shared/normalize.ts` | `speakable(sentence)`: the "fixed before speaking" rules. Plain functions, one table of examples tested |
+| Shared | `src/shared/extract.ts` | Skip captions, code blocks and tables in both Readability's output and the fallback; drop clutter lines |
+| Offscreen document | `src/offscreen/index.ts` | Speaks `speakable(sentence)`; an empty result is skipped (the short first part, Phase 3a, applies to the speakable text) |
+| Spike (dev only) | `spike/listen.html` + `spike/src/listen.js` | The listening page; uses the spike's existing Kokoro worker and `normalize.ts` |
 
-**New messages** (all in `src/shared/messages.ts`):
-
-| Type | From → to | Carries |
-| --- | --- | --- |
-| `page-highlight` | service worker → content script | `{index}` to highlight (and follow), or `null` to remove |
-| `page-follow` | service worker → content script | nothing: scroll to the sentence and follow again ("Back to reading") |
-| `page-following` | content script → service worker | `{following}`: you scrolled away, or came back |
-| `page-locate-click` | service worker → content script | nothing; reply `{index}` of the right-clicked sentence, or `{index: null, reason}` |
-| `page-note` | service worker → content script | `{text}`: show the 3-second note |
-| `panel-command` (changed) | side panel → service worker | adds `"back-to-reading"` |
-| `PanelState` (changed) | service worker → side panel | the reading adds `following` |
-
-**State:** the content script keeps its page's sentences and their positions (it lives as long as the page does, so that's allowed); the reading record in `chrome.storage.session` adds `following`; the service worker still keeps nothing in variables.
+**No new messages.** Highlighting and "Read from here" use the original sentences, so they're unchanged.
 
 ## Checks
 `npm run check` must pass, with new tests:
-- **Unit** (`locate.ts`, jsdom): finds sentences spread across several elements and odd whitespace; finds them in order even when one repeats; a sentence not on the page gives "not found" and doesn't stop later ones being found; a text position maps to the right sentence; a position outside all sentences gives "not found".
-- **End-to-end** (fake TTS):
-  - the highlight shows the sentence being read, and moves with it (checked via `CSS.highlights`);
-  - stays while paused; removed when the reading ends or is stopped;
-  - the page scrolls to keep a sentence in view on a long page; after a scroll by "you", it stops following; "Back to reading" (and scrolling back) resume it;
-  - "Read from here" (driven through a test hook, since Playwright can't click Chrome's own menu): on a new page it starts at the clicked sentence; on the page being read it jumps within the reading, playing or paused; outside the article it starts nothing and shows the note;
-  - all Phase 2 and 3a tests still pass.
+- **Unit:** a table of before → after examples for every rule, including ones that must *not* change ("read more about it" kept; a decimal point; "U.S." not split oddly); clutter-line removal; extraction of a fixture page with a caption, a code block, a table and clutter lines, where none of them appear in the text and the article does.
+- **End-to-end** (fake TTS): a page with a footnote-only line and a URL. The footnote line is skipped without stalling, the reading carries on to the end, and the highlight still matches the original sentences.
+- All earlier tests still pass.
 
 ## Done means
 1. `npm run check` passes; show the output.
-2. **You** load `dist/` and check on a few real articles: the highlight follows the voice; scrolling away and back (and "Back to reading") behave as above; "Read from here" starts at the sentence you right-clicked, on a new page and on the page being read; right-clicking a sidebar shows the note.
-3. A subagent reviews the diff against this spec and reports gaps.
-4. Choices logged in `docs/DECISIONS.md`; `CLAUDE.md` updated.
+2. **Listening test:** you go through `/listen.html` and say which raw number examples are wrong; those rules are added (and tested); the rest are logged as "Kokoro handles it".
+3. **You** load `dist/` and read a Wikipedia article (footnotes), a tech blog (code, URLs) and a news page (captions, clutter): none of it is read out, and nothing sounds worse.
+4. A subagent reviews the diff against this spec and reports gaps.
+5. Choices logged in `docs/DECISIONS.md`; `docs/PLAN.md` notes the postponed eval; `CLAUDE.md` updated.
 
-## Not in 3b
-Word-by-word highlighting (needs Kokoro's timestamped model: a possible later phase), "Read selection" (you chose to leave it out), clicking the page to jump, the gap after the short first part (parked in `docs/PLAN.md`, Later), text normalisation (Phase 4).
+## Not in this phase
+The extraction eval and any extractor upgrade (postponed, `docs/PLAN.md`), the gap after the short first part (Later), per-site rules, other languages.

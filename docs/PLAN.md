@@ -131,7 +131,7 @@ Goal: click the button on an article and it reads it to you.
 - [ ] Save settings with `chrome.storage`
 - [ ] "Read selection" and "read from this paragraph" via the right-click menu
 
-**Phase 4: Extraction eval and upgrade**
+**Phase 4: Extraction eval and upgrade** (changed 2026-12-17: normalisation done first as Phase 4; the eval and upgrade ladder are postponed until bad extractions pile up. See DECISIONS.md)
 
 - [ ] Build the 30–50 page eval set and a scoring script (Python is fine here, it's offline)
 - [ ] Score Readability, inspect failures, climb the upgrade ladder only as far as needed

@@ -118,7 +118,7 @@
 - Real Chrome, model loaded from cache in 1.38 s (1.60 s total with the WebGPU check): **first audio 2.41 s after Play**, down from 6.6 s. The first part was 4.0 s of speech, ready in 2.40 s (the first generation after a load is slower than steady state).
 - **Audible gap at the cut (about 1.7 s, by the log):** the rest of the sentence (11.7 s of speech) was ready 8.13 s after asking, but the first part finished at about 6.4 s. So it's mostly waiting, not just the pause at the comma. You judged it passable and better than the long wait; parked for later (PLAN.md, Later).
 
-## 2026-12-16 · Phase 3b · Interview choices (see SPEC.md)
+## 2026-12-16 · Phase 3b · Interview choices (see docs/specs/phase-3b.md)
 - **Highlight the current sentence** (alternatives: sentence + word, which needs the timestamped model; whole paragraph).
 - **Follow the reading, pause following when you scroll;** it resumes when the sentence is back in view or via "Back to reading" in the panel (alternatives: always follow; never scroll; only one of the two ways back).
 - **Right-click menu: "Read from here" only** (alternatives: also "Read selection", "Read this page").
@@ -154,3 +154,18 @@
 
 ## 2026-12-16 · Phase 3b result
 - Checked by hand in real Chrome on real articles: the highlight follows the voice, following stops and resumes as specified, "Read from here" starts at the right-clicked sentence (new page and page being read), and a sidebar right-click shows the note.
+
+## 2026-12-17 · Phase 4 changed: normalisation now, extraction eval postponed
+- **Choice:** Do text normalisation in Phase 4; postpone the 30–50 page extraction eval and the upgrade ladder.
+- **Alternatives:** The full eval as planned; a light 10-page eval.
+- **Why:** Readability has worked on the pages you read, and "Read from here" (Phase 3b) covers the ones it gets wrong, so labelling pages wouldn't change anything you hear yet. Normalisation does. Revisit the eval if bad extractions start to pile up.
+
+## 2026-12-17 · Phase 4 · Interview choices (see SPEC.md)
+- **Fix:** footnote markers, URLs and emails, symbols and abbreviations, numbers/dates/units (all offered).
+- **Skip:** image captions, code blocks, page clutter lines, tables (all offered).
+- **URLs read as the site name** ("bbc.co.uk") (alternatives: the word "link"; drop them).
+- **A listening page first; number rules only where Kokoro is audibly wrong** (alternative: write all the rules up front). Kokoro already reads many numbers well, and a rule that isn't needed can only make things worse.
+
+## 2026-12-17 · Phase 4 · Defaults chosen in the spec
+- **Skipping happens at extraction; fixing happens per sentence just before speaking** (alternative: both on the text before it's split). Skipped content isn't on the reading's list at all, so numbering stays simple. Fixes must not change the sentence list or its text, because the page highlight and "Read from here" find sentences on the page by their original letters and digits; dropping "[3]" earlier would stop those sentences being found.
+- **A sentence that's empty after fixing is skipped silently** (e.g. a stray "[12]").
