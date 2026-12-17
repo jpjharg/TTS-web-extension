@@ -4,7 +4,7 @@ A Chrome (Manifest V3) extension that reads web pages aloud with Kokoro-82M runn
 - How we work together is in docs/WORKFLOW.md.
 
 # Current phase
-Phase 4 (changed): text normalisation; the extraction eval is postponed. The spec is SPEC.md (earlier specs: docs/specs/).
+Phase 5: audio cache, icon, a zip to share, README. The spec is SPEC.md (earlier specs: docs/specs/).
 (Update this line at the start of each phase.)
 
 # Commands

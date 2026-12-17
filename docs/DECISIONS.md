@@ -160,7 +160,7 @@
 - **Alternatives:** The full eval as planned; a light 10-page eval.
 - **Why:** Readability has worked on the pages you read, and "Read from here" (Phase 3b) covers the ones it gets wrong, so labelling pages wouldn't change anything you hear yet. Normalisation does. Revisit the eval if bad extractions start to pile up.
 
-## 2026-12-17 · Phase 4 · Interview choices (see SPEC.md)
+## 2026-12-17 · Phase 4 · Interview choices (see docs/specs/phase-4.md)
 - **Fix:** footnote markers, URLs and emails, symbols and abbreviations, numbers/dates/units (all offered).
 - **Skip:** image captions, code blocks, page clutter lines, tables (all offered).
 - **URLs read as the site name** ("bbc.co.uk") (alternatives: the word "link"; drop them).
@@ -185,3 +185,16 @@
 ## 2026-12-17 · Phase 4 result · Listening test
 - You listened to the 24 raw number/date/unit examples on `/listen.html`: Kokoro reads them well enough on its own (its built-in text handling covers most of them), so **no number rules were added** (`NUMBER_RULES` stays empty). Revisit if a real page reads a number badly: add the example to the listening page and a rule with a test.
 - The other fixes (footnotes, URLs, symbols, abbreviations, dashes) sounded right to you.
+
+## 2026-12-17 · Phase 5 · Interview choices (see SPEC.md)
+- **Scope:** the audio cache, an icon, a zip to share, a fuller README. **Dropped:** word-by-word highlighting, Firefox, the Chrome Web Store.
+- **Icon:** your picture, `speaker_icon.png` (blue speaker).
+- **Sharing: a zip your friend loads with "Load unpacked"; the model downloads on first use** (alternative: the model inside the zip, about 330 MB to send). Without the Web Store, Load unpacked is the only way Chrome installs an extension from a file.
+- **Audio cache in memory, only while the player is open** (alternative: on disk, surviving Chrome restarts, with a size limit).
+- **Each voice and speed cached separately** (alternative: only the latest per page).
+
+## 2026-12-17 · Phase 5 · Defaults chosen in the spec
+- **Cache limit about 150 MB** (roughly 25 minutes of speech at 24 kHz, 4 bytes a sample), least recently used dropped first.
+- **Keyed by the exact spoken text** (after normalisation) + voice + speed, so the same sentence on another page or a re-read hits too.
+- **Version 1.0.0** for the first shared copy.
+- **Icons resized once by a script and committed**, so a normal build doesn't need a browser to make them.
