@@ -9,7 +9,7 @@
 // and sends page-following when you scroll away from the reading, or back.
 
 import type { ExtractMessage, ExtractResult, LocateResult, PageFollowingMessage, PageMessage } from "../shared/messages";
-import { extractText } from "../shared/extract";
+import { extractText, isSkipped } from "../shared/extract";
 import { buildIndex, keyAt, keyOf, locateSentences, sentenceAt, spanToRange, type PageIndex, type Span } from "../shared/locate";
 import { readingSentences } from "../shared/sentences";
 import { installRecorder, lastClick } from "./recorder";
@@ -29,7 +29,11 @@ function locate(rebuild = false): NonNullable<typeof located> {
   if (!located || (rebuild && performance.now() - lastBuild > 2000)) {
     lastBuild = performance.now();
     const t0 = performance.now();
-    const index = buildIndex(document.body, (el) => typeof el.checkVisibility === "function" && !el.checkVisibility());
+    // Leave out what the reading leaves out (captions, code, data tables), so
+    // sentences after a big table are still found in order.
+    const bodyLength = (document.body.textContent ?? "").length;
+    const hidden = (el: Element) => (typeof el.checkVisibility === "function" && !el.checkVisibility()) || isSkipped(el, bodyLength);
+    const index = buildIndex(document.body, hidden);
     const spans = locateSentences(index, sentences);
     const found = spans.filter(Boolean).length;
     console.log(`[content] found ${found} of ${sentences.length} sentences on the page in ${Math.round(performance.now() - t0)} ms`);

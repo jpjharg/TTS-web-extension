@@ -4,7 +4,7 @@ A Chrome (Manifest V3) extension that reads web pages aloud with Kokoro-82M runn
 - How we work together is in docs/WORKFLOW.md.
 
 # Current phase
-Phase 3b: highlighting, follow-along scrolling, right-click "Read from here". The spec is SPEC.md (earlier specs: docs/specs/).
+Phase 4 (changed): text normalisation; the extraction eval is postponed. The spec is SPEC.md (earlier specs: docs/specs/).
 (Update this line at the start of each phase.)
 
 # Commands
@@ -13,6 +13,7 @@ Phase 3b: highlighting, follow-along scrolling, right-click "Read from here". Th
 - One end-to-end file: `npm run build:test && npx playwright test test/e2e/panel.spec.ts`
 - One unit test file: `npx vitest run test/unit/sentences.test.ts`
 - Phase 1 spike (reference only): `npm run spike`, then open http://localhost:3000.
+- Normalisation listening test: `npm run spike`, then open http://localhost:3000/listen.html.
 
 # Rules
 - Pieces talk only via chrome.runtime / chrome.tabs messages; every message type is defined in src/shared/messages.ts. Every extension page hears every chrome.runtime message, so each carries a `target`; messages to the offscreen document must be confirmed (`{received: true}`). Keep no state in the service worker: Chrome kills it when idle.

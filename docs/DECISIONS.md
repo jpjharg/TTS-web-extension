@@ -118,7 +118,7 @@
 - Real Chrome, model loaded from cache in 1.38 s (1.60 s total with the WebGPU check): **first audio 2.41 s after Play**, down from 6.6 s. The first part was 4.0 s of speech, ready in 2.40 s (the first generation after a load is slower than steady state).
 - **Audible gap at the cut (about 1.7 s, by the log):** the rest of the sentence (11.7 s of speech) was ready 8.13 s after asking, but the first part finished at about 6.4 s. So it's mostly waiting, not just the pause at the comma. You judged it passable and better than the long wait; parked for later (PLAN.md, Later).
 
-## 2026-12-16 · Phase 3b · Interview choices (see SPEC.md)
+## 2026-12-16 · Phase 3b · Interview choices (see docs/specs/phase-3b.md)
 - **Highlight the current sentence** (alternatives: sentence + word, which needs the timestamped model; whole paragraph).
 - **Follow the reading, pause following when you scroll;** it resumes when the sentence is back in view or via "Back to reading" in the panel (alternatives: always follow; never scroll; only one of the two ways back).
 - **Right-click menu: "Read from here" only** (alternatives: also "Read selection", "Read this page").
@@ -154,3 +154,34 @@
 
 ## 2026-12-16 · Phase 3b result
 - Checked by hand in real Chrome on real articles: the highlight follows the voice, following stops and resumes as specified, "Read from here" starts at the right-clicked sentence (new page and page being read), and a sidebar right-click shows the note.
+
+## 2026-12-17 · Phase 4 changed: normalisation now, extraction eval postponed
+- **Choice:** Do text normalisation in Phase 4; postpone the 30–50 page extraction eval and the upgrade ladder.
+- **Alternatives:** The full eval as planned; a light 10-page eval.
+- **Why:** Readability has worked on the pages you read, and "Read from here" (Phase 3b) covers the ones it gets wrong, so labelling pages wouldn't change anything you hear yet. Normalisation does. Revisit the eval if bad extractions start to pile up.
+
+## 2026-12-17 · Phase 4 · Interview choices (see SPEC.md)
+- **Fix:** footnote markers, URLs and emails, symbols and abbreviations, numbers/dates/units (all offered).
+- **Skip:** image captions, code blocks, page clutter lines, tables (all offered).
+- **URLs read as the site name** ("bbc.co.uk") (alternatives: the word "link"; drop them).
+- **A listening page first; number rules only where Kokoro is audibly wrong** (alternative: write all the rules up front). Kokoro already reads many numbers well, and a rule that isn't needed can only make things worse.
+
+## 2026-12-17 · Phase 4 · Defaults chosen in the spec
+- **Skipping happens at extraction; fixing happens per sentence just before speaking** (alternative: both on the text before it's split). Skipped content isn't on the reading's list at all, so numbering stays simple. Fixes must not change the sentence list or its text, because the page highlight and "Read from here" find sentences on the page by their original letters and digits; dropping "[3]" earlier would stop those sentences being found.
+- **A sentence that's empty after fixing is skipped silently** (e.g. a stray "[12]").
+
+## 2026-12-17 · Phase 4 · Review fixes
+- **Skipping never removes the page itself:** a code block or layout table holding more than half the page's text is kept (old-style sites laid out in a table; plain .txt files, which Chrome shows in a `<pre>`). **A table is skipped if it looks like data:** header cells or a caption (however big), or a grid of short cells.
+- **Skipped parts are removed before Readability runs** (alternative: after). Found by a test: with a big table, Readability turns the `<table>` into a plain box, and its cells were read out.
+- **The page highlight ignores the same skipped parts**, so sentences after a big table are still found (the look-ahead limit would otherwise lose them).
+- **The non-article fallback cuts a skipped part only where the text before it matches** (alternative: the first place its words appear). Found by a test: a code block `npm install` cut those words out of "Run npm install first." earlier on the page. If no place matches, nothing is cut: better a code line read out than a sentence lost.
+- **Previous skips back over empty sentences** (a footnote-only line); before, it bounced forward to where you were.
+- **The look-ahead counts only sentences with something to say**, so empty ones don't cause a gap.
+- **Letter footnotes must be lowercase** ([a], as on Wikipedia), so labels like [A] stay. **Accepted:** code like `x[1]` or `m[i]` in running text loses its index (it looks exactly like a footnote); code blocks are skipped anyway.
+- **Credit lines** must be short (60 characters) and not end like a sentence, and only start with image/photo/illustration words, so "Credit: what lenders look at" is kept.
+- **Accepted:** a lone heading that is only "Print", "Save" or "Comments" is dropped as clutter, as the spec says.
+- **Smaller:** "&&" and "VS Code" stay; "e.g.:" and "~$5" are fixed; a hyphen between numbers ("3 - 2") is left alone.
+
+## 2026-12-17 · Phase 4 result · Listening test
+- You listened to the 24 raw number/date/unit examples on `/listen.html`: Kokoro reads them well enough on its own (its built-in text handling covers most of them), so **no number rules were added** (`NUMBER_RULES` stays empty). Revisit if a real page reads a number badly: add the example to the listening page and a rule with a test.
+- The other fixes (footnotes, URLs, symbols, abbreviations, dashes) sounded right to you.

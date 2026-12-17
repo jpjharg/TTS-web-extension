@@ -15,6 +15,7 @@ import type {
   WorkerReply,
   WorkerRequest,
 } from "../shared/messages";
+import { speakable } from "../shared/normalize";
 import { readingSentences, splitLeadIn } from "../shared/sentences";
 import { DEFAULT_SETTINGS, type Settings } from "../shared/settings";
 
@@ -74,6 +75,8 @@ let readingId = 0; // from tts-start; sent back with every status
 let settings: Settings = { ...DEFAULT_SETTINGS };
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let sentences: string[] = [];
+/** What is actually spoken for each sentence (speakable(); "" = skip it). */
+let spoken: string[] = [];
 let index = 0;
 let paused = false;
 let source: AudioBufferSourceNode | null = null;
@@ -159,10 +162,18 @@ function audioFor(i: number): Promise<Clip> {
   let c = clips.get(i);
   if (!c) {
     const isRest = rest?.index === i;
-    c = makeClip(isRest ? rest!.text : sentences[i], `sentence ${i + 1}${isRest ? " (rest)" : ""}`);
+    c = makeClip(isRest ? rest!.text : spoken[i], `sentence ${i + 1}${isRest ? " (rest)" : ""}`);
     clips.set(i, c);
   }
   return c;
+}
+
+/** Sentence numbers to prepare from `from` on: the next LOOKAHEAD + 1 that have
+ *  something to say (empty ones are skipped, so they mustn't use up the look-ahead). */
+function ahead(from: number): number[] {
+  const out: number[] = [];
+  for (let j = from; j < sentences.length && out.length <= LOOKAHEAD; j++) if (spoken[j]) out.push(j);
+  return out;
 }
 
 /** Throw away prepared audio (after a seek or a settings change). */
@@ -172,6 +183,8 @@ function dropPrepared(): void {
 }
 
 async function playCurrent(myRun: number): Promise<void> {
+  // Sentences with nothing left to say (e.g. a stray "[12]") are passed over.
+  while (index < sentences.length && !spoken[index] && rest?.index !== index) index++;
   if (index >= sentences.length) {
     report("ended");
     return;
@@ -180,7 +193,7 @@ async function playCurrent(myRun: number): Promise<void> {
   let head: string | null = null;
   if (leadIn) {
     leadIn = false;
-    const pieces = splitLeadIn(sentences[index]);
+    const pieces = splitLeadIn(spoken[index]);
     if (pieces.length === 2) {
       head = pieces[0];
       rest = { index, text: pieces[1] };
@@ -191,7 +204,7 @@ async function playCurrent(myRun: number): Promise<void> {
 
   let headClip = head !== null ? makeClip(head, `sentence ${index + 1} (first part)`) : null;
   let headGen = gen;
-  for (let j = index; j <= Math.min(index + LOOKAHEAD, sentences.length - 1); j++) audioFor(j);
+  for (const j of ahead(index)) audioFor(j);
 
   let clip: Clip;
   for (;;) {
@@ -251,6 +264,7 @@ async function start(id: number, title: string, text: string, startIndex: number
   settings = { ...s };
   const myRun = run;
   sentences = readingSentences(title, text);
+  spoken = sentences.map(speakable);
   index = Math.min(startIndex, sentences.length);
   console.log(`[offscreen] start: ${sentences.length} sentences, from ${index + 1}, ${settings.voice} at ${settings.speed}×`);
   if (!sentences.length) return report("ended");
@@ -286,7 +300,11 @@ function seek(i: number): void {
   run++;
   stopSource();
   dropPrepared();
+  const back = i < index;
   index = Math.max(0, Math.min(i, sentences.length));
+  // Going back onto a sentence with nothing to say: keep going back, or the
+  // forward skip in playCurrent would land where you started.
+  if (back) while (index > 0 && !spoken[index]) index--;
   rest = null;
   leadIn = true;
   console.log(`[offscreen] seek to sentence ${index + 1}`);
@@ -313,7 +331,7 @@ function changeSettings(s: Settings): void {
   // Nothing playing yet, or only the first part of a cut sentence: the current
   // one (or its rest) is remade too.
   const first = source && rest?.index !== index ? index + 1 : index;
-  for (let j = first; j <= Math.min(index + LOOKAHEAD, sentences.length - 1); j++) audioFor(j);
+  for (const j of ahead(first)) audioFor(j);
 }
 
 function stop(): void {
@@ -321,6 +339,7 @@ function stop(): void {
   stopSource();
   dropPrepared();
   sentences = [];
+  spoken = [];
   index = 0;
   rest = null;
   leadIn = false;
