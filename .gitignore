@@ -4,3 +4,4 @@ dist/
 dist-test/
 test-results/
 playwright-report/
+release/

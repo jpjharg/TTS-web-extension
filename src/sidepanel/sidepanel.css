@@ -62,3 +62,5 @@ select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-
 .hint { margin: 0; color: var(--muted); font-size: 12px; }
 kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 [hidden] { display: none !important; }
+
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; opacity: 0.85; margin: 0 0 12px; }

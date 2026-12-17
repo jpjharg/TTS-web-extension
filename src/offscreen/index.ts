@@ -15,6 +15,7 @@ import type {
   WorkerReply,
   WorkerRequest,
 } from "../shared/messages";
+import { AudioCache, cacheKey } from "../shared/audio-cache";
 import { speakable } from "../shared/normalize";
 import { readingSentences, splitLeadIn } from "../shared/sentences";
 import { DEFAULT_SETTINGS, type Settings } from "../shared/settings";
@@ -84,6 +85,9 @@ let clips = new Map<number, Promise<Clip>>();
 let modelReady: Promise<unknown> | null = null;
 let modelLoaded = false;
 let startedAt = 0; // when the current tts-start arrived, for the timing log
+/** Every clip made while this page is open, by text + voice + speed (SPEC.md, "Audio cache"). */
+const cache = new AudioCache<AudioBuffer>();
+let made = 0; // clips the worker has actually made (test build reports it)
 /** Playback is starting from nothing (start, restart, prev/next): the next
  *  sentence played is cut into a short first part and the rest (splitLeadIn),
  *  so the first audio comes sooner. */
@@ -102,6 +106,7 @@ function report(status: TtsStatus, extra: Partial<TtsStatusMessage> = {}): void 
     index,
     total: sentences.length,
     run,
+    ...(__TEST__ ? { made } : {}),
     ...extra,
   };
   idleWhen(status === "paused" || status === "ended" || status === "error");
@@ -141,14 +146,19 @@ function ensureModel(): Promise<unknown> {
   return modelReady;
 }
 
-/** Ask the worker for one piece of audio. */
+/** One piece of audio: from the cache if this text, voice and speed was made before, else from the worker. */
 function makeClip(text: string, label: string): Promise<Clip> {
   const used = { ...settings };
+  const key = cacheKey(text, used.voice, used.speed);
+  const cached = cache.get(key);
+  if (cached) return Promise.resolve({ buf: cached, ...used });
   const t0 = performance.now();
+  made++;
   const c = request({ type: "generate", run: gen, text, ...used }).then((reply) => {
     if (reply.type !== "generated") throw new Error(`unexpected worker reply ${reply.type}`);
     const buf = ctx.createBuffer(1, reply.samples.length, reply.samplingRate);
     buf.copyToChannel(reply.samples as Float32Array<ArrayBuffer>, 0);
+    cache.set(key, buf, buf.length * 4);
     // Time from request to audio; includes waiting behind earlier requests.
     console.log(`[offscreen] timing: ${label} ready ${secs(performance.now() - t0)} after asking (${buf.duration.toFixed(1)} s of audio)`);
     return { buf, ...used };
@@ -193,7 +203,9 @@ async function playCurrent(myRun: number): Promise<void> {
   let head: string | null = null;
   if (leadIn) {
     leadIn = false;
-    const pieces = splitLeadIn(spoken[index]);
+    // Not if the whole sentence is already cached: it plays at once anyway.
+    const whole = cache.has(cacheKey(spoken[index], settings.voice, settings.speed));
+    const pieces = whole ? [spoken[index]] : splitLeadIn(spoken[index]);
     if (pieces.length === 2) {
       head = pieces[0];
       rest = { index, text: pieces[1] };
@@ -331,7 +343,7 @@ function changeSettings(s: Settings): void {
   // Nothing playing yet, or only the first part of a cut sentence: the current
   // one (or its rest) is remade too.
   const first = source && rest?.index !== index ? index + 1 : index;
-  for (const j of ahead(first)) audioFor(j);
+  for (const j of ahead(index)) if (j >= first) audioFor(j); // the same window as playback's look-ahead
 }
 
 function stop(): void {

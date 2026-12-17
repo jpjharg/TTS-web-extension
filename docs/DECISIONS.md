@@ -198,3 +198,10 @@
 - **Keyed by the exact spoken text** (after normalisation) + voice + speed, so the same sentence on another page or a re-read hits too.
 - **Version 1.0.0** for the first shared copy.
 - **Icons resized once by a script and committed**, so a normal build doesn't need a browser to make them.
+
+## 2026-12-17 · Phase 5 · Build choices
+- **The zip is written by our own small script** (Node's zlib), not a zip program, so `npm run package` works the same on any machine. Checked that Windows' own unzip reads it, and that Chrome loads the unzipped folder as a fresh extension.
+- **INSTALL.txt sits next to manifest.json in the zip**, so your friend picks the one folder they unzipped (Chrome ignores the extra file).
+- **A sentence whose whole audio is already cached isn't cut into a short first part:** it can play at once, and the cut pieces wouldn't be in the cache.
+- **Found by the cache test:** since the Phase 4 review, a voice/speed change prepared three sentences ahead instead of two. Fixed (same window as playback's look-ahead).
+- **The test build reports how many clips the worker made** (`made` on each status), so tests can tell a cache hit from new audio.
